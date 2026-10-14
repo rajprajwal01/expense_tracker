@@ -1,0 +1,18 @@
+{
+  "name": "expense-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Secure personal daily expense tracker (Express + SQLite + React + Tailwind)",
+  "scripts": {
+    "setup": "npm --prefix server install && npm --prefix client install && node scripts/setup-env.mjs",
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "test": "npm --prefix server test"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}

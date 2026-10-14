@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+server/data/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+node_modules/
+client/node_modules/
+server/node_modules/
+server/.env
+.env
+*.db
+*.sqlite
+dist/
