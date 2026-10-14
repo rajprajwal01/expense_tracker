@@ -214,33 +214,48 @@ export default function Dashboard({ month, refreshKey, currency, onChanged, onOp
             </div>
           )}
 
-          <StatusBanner data={data} />
+          <div className="space-y-4">
+        {/* Total Cash in Hand Card */}
+        <div className="card bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md">
+          <p className="text-xs font-medium uppercase tracking-wider text-indigo-100">Total Cash in Hand (Wallet Balance)</p>
+          <h2 className="mt-1 text-3xl font-extrabold tracking-tight">
+            {money(data.walletBalance ?? (data.income?.extra ?? 0) - data.spent, data.currency)}
+          </h2>
+          <p className="mt-1 text-xs text-indigo-200">
+            Net cash remaining from all money received minus all expenses.
+          </p>
+        </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-            <StatCard
-              label="Today"
-              value={money(data.todaySpent, data.currency)}
-              sub={
-                data.dailyBudget > 0
-                  ? data.todayRemaining >= 0
-                    ? `${money(data.todayRemaining, data.currency)} left of ${money(data.dailyBudget, data.currency)} daily budget`
-                    : `${money(-data.todayRemaining, data.currency)} over the ${money(data.dailyBudget, data.currency)} daily budget`
-                  : 'No daily budget set'
-              }
-            >
-              {data.dailyBudget > 0 && (
-                <div className="mt-3">
-                  <ProgressBar
-                    percent={(data.todaySpent / data.dailyBudget) * 100}
-                    color={data.todaySpent > data.dailyBudget ? 'bg-rose-500' : 'bg-indigo-500'}
-                  />
-                </div>
-              )}
-            </StatCard>
-            <MonthMoneyCard data={data} month={month} />
+        {/* 3 Daily Tracking Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          {/* Received Today */}
+          <div className="card border border-emerald-100 bg-white">
+            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Money Received Today</span>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-emerald-600">
+              {money(data.todayReceived ?? 0, data.currency)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">From dad / transfers today</p>
           </div>
 
-          <GoalCard data={data} onOpenSettings={onOpenSettings} />
+          {/* Spent Today */}
+          <div className="card border border-rose-100 bg-white">
+            <span className="text-xs font-semibold uppercase tracking-wider text-rose-600">Money Spent Today</span>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-rose-600">
+              {money(data.todaySpent ?? 0, data.currency)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">Total daily expenses</p>
+          </div>
+
+          {/* Saved Today */}
+          <div className="card border border-indigo-100 bg-white">
+            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Money Saved Today</span>
+            <p className={`mt-1 text-2xl font-bold tracking-tight ${(data.todaySaved ?? ((data.todayReceived ?? 0) - (data.todaySpent ?? 0))) >= 0 ? "text-indigo-600" : "text-rose-600"}`}>
+              {money(data.todaySaved ?? ((data.todayReceived ?? 0) - (data.todaySpent ?? 0)), data.currency)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">Leftover from today</p>
+          </div>
+        </div>
+      </div>
 
           <div className="grid gap-5 sm:gap-6 lg:grid-cols-2">
             <MonthTrendChart series={data.dailySeries} currency={data.currency} />

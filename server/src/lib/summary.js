@@ -19,6 +19,16 @@ const qCategories = db.prepare(
    WHERE user_id = ? AND type = 'expense' AND date >= ? AND date < ?
    GROUP BY category ORDER BY t DESC`,
 );
+const qDayReceived = db.prepare(`
+  SELECT COALESCE(SUM(amount), 0) AS t FROM transactions
+  WHERE user_id = ? AND type = 'income' AND date = ?
+`);
+
+const qWallet = db.prepare(`
+  SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0) AS t
+  FROM transactions WHERE user_id = ?
+`);
+
 const qDaySpent = db.prepare(
   `SELECT COALESCE(SUM(amount), 0) AS t FROM transactions
    WHERE user_id = ? AND type = 'expense' AND date = ?`,
@@ -71,7 +81,10 @@ export function buildSummary(userId, month, today = todayStr()) {
   if (spent > budget) status = 'over_budget';
   else if (relation === 'current' && spent > paceAllowance + 1) status = 'above_pace';
 
-  const todaySpent = qDaySpent.get(userId, today).t;
+  const todayReceived = qDayReceived.get(userId, today).t;
+  const todaySpentVal = qDaySpent.get(userId, today).t;
+  const walletTotal = (s.starting_savings || 0) + qWallet.get(userId).t;
+
 
   // Month chart: daily spend plus cumulative spend vs. the budget pace.
   const dailyMap = new Map(qDaily.all(userId, start, addDays(endExclusive, -1)).map((r) => [r.date, r.t]));
@@ -128,7 +141,11 @@ export function buildSummary(userId, month, today = todayStr()) {
     remainingBudget: fromMinor(budget - spent),
     dailyBudget: fromMinor(dailyBudget),
     paceAllowance: fromMinor(paceAllowance),
-    todaySpent: fromMinor(todaySpent),
+    walletBalance: fromMinor(walletTotal),
+    todayReceived: fromMinor(todayReceived),
+    todaySpent: fromMinor(todaySpentVal),
+    todaySaved: fromMinor(todayReceived - todaySpentVal),
+
     todayRemaining: fromMinor(dailyBudget - todaySpent),
     budgetUsed: budget > 0 ? clamp(spent / budget, 0, 10) : spent > 0 ? 1 : 0,
     savedSoFar: fromMinor(savedSoFar),
