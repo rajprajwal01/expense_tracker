@@ -82,7 +82,7 @@ export function buildSummary(userId, month, today = todayStr()) {
   else if (relation === 'current' && spent > paceAllowance + 1) status = 'above_pace';
 
   const todayReceived = qDayReceived.get(userId, today).t;
-  const todaySpentVal = qDaySpent.get(userId, today).t;
+  const todaySpent = qDaySpent.get(userId, today).t;
   const walletTotal = (s.starting_savings || 0) + qWallet.get(userId).t;
 
 
@@ -143,8 +143,8 @@ export function buildSummary(userId, month, today = todayStr()) {
     paceAllowance: fromMinor(paceAllowance),
     walletBalance: fromMinor(walletTotal),
     todayReceived: fromMinor(todayReceived),
-    todaySpent: fromMinor(todaySpentVal),
-    todaySaved: fromMinor(todayReceived - todaySpentVal),
+    todaySpent: fromMinor(todaySpent),
+    todaySaved: fromMinor(todayReceived - todaySpent),
 
     todayRemaining: fromMinor(dailyBudget - todaySpent),
     budgetUsed: budget > 0 ? clamp(spent / budget, 0, 10) : spent > 0 ? 1 : 0,
