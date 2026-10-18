@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import rateLimit from 'express-rate-limit';
+import { OAuth2Client } from 'google-auth-library';
 import { config } from '../config.js';
 import { db } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -11,6 +12,11 @@ import { HttpError, h, parse } from '../lib/http.js';
 import { loginSchema, signupSchema } from '../lib/validation.js';
 
 const router = Router();
+
+const googleClientId =
+  process.env.GOOGLE_CLIENT_ID ||
+  '797121057435-gqd1hf89sk0c7ja94locp0c62j8fft0b.apps.googleusercontent.com';
+const googleClient = new OAuth2Client(googleClientId);
 
 // Only failed logins count toward the limit, so normal use is never throttled.
 const loginLimiter = rateLimit({
@@ -94,6 +100,46 @@ router.post(
     if (!row || !ok) throw new HttpError(401, 'Invalid email or password');
 
     const user = { id: row.id, email: row.email };
+    const csrfToken = issueSession(res, user);
+    res.json({ user, csrfToken });
+  }),
+);
+
+router.post(
+  '/google',
+  loginLimiter,
+  h(async (req, res) => {
+    const { credential } = req.body;
+    if (!credential) throw new HttpError(400, 'Missing Google credential');
+
+    let payload;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: googleClientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new HttpError(401, 'Invalid or expired Google token');
+    }
+
+    const email = payload?.email?.toLowerCase();
+    if (!email || !payload.email_verified) {
+      throw new HttpError(400, 'Google account email not verified');
+    }
+
+    const row = findByEmail.get(email);
+    let user;
+    if (row) {
+      user = { id: row.id, email: row.email };
+    } else {
+      if (!config.allowSignup) {
+        throw new HttpError(403, 'Sign-ups are disabled on this server');
+      }
+      const lockedHash = '!GOOGLE_AUTH_' + crypto.randomBytes(32).toString('hex');
+      user = createUser(email, lockedHash);
+    }
+
     const csrfToken = issueSession(res, user);
     res.json({ user, csrfToken });
   }),
