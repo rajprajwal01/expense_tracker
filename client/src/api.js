@@ -1,7 +1,3 @@
-// Tiny fetch wrapper.
-// - The session lives in an httpOnly cookie (JavaScript can't read it, so XSS can't steal it).
-// - The CSRF token is kept in memory only and sent as a header on every state-changing request.
-
 let csrfToken = '';
 let onUnauthorized = () => {};
 
@@ -62,6 +58,7 @@ export const api = {
   get: (path) => request(path),
   post: (path, body) => request(path, { method: 'POST', body }),
   put: (path, body) => request(path, { method: 'PUT', body }),
+  patch: (path, body) => request(path, { method: 'PATCH', body }),
   del: (path) => request(path, { method: 'DELETE' }),
   download: (path) => request(path, { raw: true }),
 };

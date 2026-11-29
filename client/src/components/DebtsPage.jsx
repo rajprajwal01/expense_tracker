@@ -192,7 +192,7 @@ export default function DebtsPage({ currency = '₹' }) {
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <div className="card border border-emerald-100 dark:border-emerald-900/40">
           <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            To Receive (Lent)
+            To Receive (Lend)
           </span>
           <p className="mt-1 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
             {money(data.summary.toReceive, currency)}
@@ -218,7 +218,7 @@ export default function DebtsPage({ currency = '₹' }) {
             <div className="flex flex-1 rounded-lg bg-slate-100 p-1 text-sm font-medium sm:inline-flex sm:flex-none dark:bg-slate-800">
               {[
                 { id: 'borrow', label: 'Borrowed' },
-                { id: 'lend', label: 'Lent' },
+                { id: 'lend', label: 'Lend' },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -312,7 +312,7 @@ export default function DebtsPage({ currency = '₹' }) {
           )}
 
           <button type="submit" disabled={busy} className="btn btn-primary w-full sm:w-auto">
-            {busy ? 'Saving…' : type === 'borrow' ? 'Add Borrowed' : 'Add Lent'}
+            {busy ? 'Saving…' : type === 'borrow' ? 'Add Borrowed' : 'Add Lend'}
           </button>
         </form>
       </section>
@@ -325,7 +325,7 @@ export default function DebtsPage({ currency = '₹' }) {
               { id: 'active', label: 'Active' },
               { id: 'all', label: 'All' },
               { id: 'borrow', label: 'Borrowed' },
-              { id: 'lend', label: 'Lent' },
+              { id: 'lend', label: 'Lend' },
               { id: 'settled', label: 'Settled' },
             ].map((f) => (
               <button
@@ -366,7 +366,7 @@ export default function DebtsPage({ currency = '₹' }) {
                             : 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
                         }`}
                       >
-                        {isLend ? 'Lent' : 'Borrowed'}
+                        {isLend ? 'Lend' : 'Borrowed'}
                       </span>
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                         {d.paymentMethod === 'cash' ? 'Cash' : 'UPI'}

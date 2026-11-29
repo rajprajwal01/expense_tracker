@@ -8,26 +8,23 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply overflow-x-hidden text-slate-900 antialiased;
+    @apply overflow-x-hidden bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
     font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   }
-  /* Keep date pickers from overflowing their column on iOS/Android */
   input[type='date'] {
     @apply min-w-0 appearance-none;
   }
 }
 
-/* Mobile-first: 44px touch targets and 16px inputs (stops iOS Safari zooming on focus).
-   From the `sm` breakpoint up, controls shrink back to a denser desktop size. */
 @layer components {
   .card {
-    @apply rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-5;
+    @apply rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-5 dark:bg-slate-900 dark:ring-slate-800;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-slate-700;
+    @apply mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300;
   }
   .input {
-    @apply min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 sm:min-h-0 sm:text-sm;
+    @apply min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 sm:min-h-0 sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-900;
   }
   .input-error {
     @apply border-rose-400 focus:border-rose-500 focus:ring-rose-200;
@@ -39,12 +36,12 @@
     @apply bg-indigo-600 text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-300;
   }
   .btn-secondary {
-    @apply bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-200;
+    @apply bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700;
   }
   .btn-danger {
-    @apply bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50;
+    @apply bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 dark:bg-slate-800 dark:text-rose-400 dark:ring-rose-900/60 dark:hover:bg-rose-950/50;
   }
   .field-error {
-    @apply mt-1 text-xs text-rose-600;
+    @apply mt-1 text-xs text-rose-600 dark:text-rose-400;
   }
 }

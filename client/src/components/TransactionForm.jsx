@@ -3,10 +3,10 @@ import { api } from '../api.js';
 import { EXPENSE_CATEGORIES, todayISO } from '../lib/format.js';
 import { validateTransaction } from '../lib/validate.js';
 
-// Used both for quick-adding and for editing (pass `initial` to edit an existing transaction).
 export default function TransactionForm({ initial, currency = '₹', onSaved, onCancel }) {
   const editing = Boolean(initial?.id);
   const [type, setType] = useState(initial?.type ?? 'expense');
+  const [paymentMethod, setPaymentMethod] = useState(initial?.paymentMethod ?? 'upi');
   const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
   const [category, setCategory] = useState(initial?.type === 'expense' ? initial.category : 'Food');
   const [date, setDate] = useState(initial?.date ?? todayISO());
@@ -24,6 +24,7 @@ export default function TransactionForm({ initial, currency = '₹', onSaved, on
 
     const payload = {
       type,
+      paymentMethod,
       amount: Number(amount.trim()),
       date,
       note: note.trim(),
@@ -50,20 +51,45 @@ export default function TransactionForm({ initial, currency = '₹', onSaved, on
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      <div className="flex w-full rounded-lg bg-slate-100 p-1 text-sm font-medium sm:inline-flex sm:w-auto" role="group" aria-label="Transaction type">
-        {['expense', 'income'].map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setType(t)}
-            aria-pressed={type === t}
-            className={`min-h-[40px] flex-1 rounded-md px-3 py-1.5 capitalize transition sm:min-h-0 sm:flex-none ${
-              type === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-            }`}
-          >
-            {t === 'income' ? 'Money received' : 'Expense'}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-1 rounded-lg bg-slate-100 p-1 text-sm font-medium sm:inline-flex sm:flex-none dark:bg-slate-800" role="group" aria-label="Transaction type">
+          {['expense', 'income'].map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setType(t)}
+              aria-pressed={type === t}
+              className={`min-h-[40px] flex-1 rounded-md px-3 py-1.5 capitalize transition sm:min-h-0 sm:flex-none ${
+                type === t
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {t === 'income' ? 'Money received' : 'Expense'}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex rounded-lg bg-slate-100 p-1 text-sm font-medium dark:bg-slate-800" role="group" aria-label="Payment method">
+          {[
+            { id: 'upi', label: 'UPI' },
+            { id: 'cash', label: 'Cash' },
+          ].map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setPaymentMethod(m.id)}
+              aria-pressed={paymentMethod === m.id}
+              className={`min-h-[40px] rounded-md px-3 py-1.5 transition sm:min-h-0 ${
+                paymentMethod === m.id
+                  ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-700 dark:text-indigo-300'
+                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4 lg:grid-cols-4">
@@ -133,7 +159,7 @@ export default function TransactionForm({ initial, currency = '₹', onSaved, on
       </div>
 
       {serverError && (
-        <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{serverError}</p>
+        <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">{serverError}</p>
       )}
 
       <div className="flex flex-col gap-2 sm:flex-row">
