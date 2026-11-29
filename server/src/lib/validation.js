@@ -106,3 +106,29 @@ export const loginSchema = z
 export const importBodySchema = z
   .object({ csv: z.string().min(1, 'The file is empty').max(2_000_000, 'File is too large (max 2 MB)') })
   .strict();
+
+// ---- Lend / Borrow ----------------------------------------------------------
+
+export const debtSchema = z
+  .object({
+    type: z.enum(['lend', 'borrow']),
+    person: z
+      .string({ required_error: 'Person name is required' })
+      .trim()
+      .min(1, 'Enter a person name')
+      .max(80, 'Name is too long'),
+    amount: amountSchema,
+    paymentMethod: paymentMethodSchema,
+    date: dateSchema,
+    note: noteSchema.default(''),
+  })
+  .strict();
+
+export const debtPaymentSchema = z
+  .object({
+    amount: amountSchema,
+    paymentMethod: paymentMethodSchema,
+    date: dateSchema,
+    note: noteSchema.default(''),
+  })
+  .strict();

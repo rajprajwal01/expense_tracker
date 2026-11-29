@@ -13,6 +13,7 @@ import transactionRoutes from './routes/transactions.js';
 import settingsRoutes from './routes/settings.js';
 import summaryRoutes from './routes/summary.js';
 import csvRoutes from './routes/csv.js';
+import debtRoutes from './routes/debts.js';
 
 export function createApp() {
   const app = express();
@@ -65,6 +66,7 @@ export function createApp() {
   protectedApi.use('/transactions', transactionRoutes);
   protectedApi.use('/settings', settingsRoutes);
   protectedApi.use('/summary', summaryRoutes);
+  protectedApi.use('/debts', debtRoutes);
   protectedApi.use('/', csvRoutes); // /export and /import
   app.use('/api', protectedApi);
 

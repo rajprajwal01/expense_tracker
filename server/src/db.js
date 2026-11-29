@@ -34,26 +34,61 @@ export function initDb() {
             daily_allowance      INTEGER NOT NULL DEFAULT 0,
             monthly_savings_goal INTEGER NOT NULL DEFAULT 0,
             starting_savings     INTEGER NOT NULL DEFAULT 0,
-            currency             TEXT    NOT NULL DEFAULT '₹'
+            currency             TEXT    NOT NULL DEFAULT '₹',
+            theme                TEXT    NOT NULL DEFAULT 'light'
           )`,
           `CREATE TABLE IF NOT EXISTS transactions (
-            id         INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            type       TEXT    NOT NULL CHECK (type IN ('expense', 'income')),
-            amount     INTEGER NOT NULL CHECK (amount > 0),
-            category   TEXT    NOT NULL,
-            date       TEXT    NOT NULL,
-            note       TEXT    NOT NULL DEFAULT '',
-            created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            type           TEXT    NOT NULL CHECK (type IN ('expense', 'income')),
+            amount         INTEGER NOT NULL CHECK (amount > 0),
+            category       TEXT    NOT NULL,
+            payment_method TEXT    NOT NULL DEFAULT 'upi' CHECK (payment_method IN ('cash', 'upi')),
+            date           TEXT    NOT NULL,
+            note           TEXT    NOT NULL DEFAULT '',
+            created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
           )`,
           `CREATE INDEX IF NOT EXISTS idx_tx_user_date ON transactions (user_id, date)`,
+          `CREATE TABLE IF NOT EXISTS debts (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            type           TEXT    NOT NULL CHECK (type IN ('lend', 'borrow')),
+            person         TEXT    NOT NULL,
+            amount         INTEGER NOT NULL CHECK (amount > 0),
+            payment_method TEXT    NOT NULL DEFAULT 'upi' CHECK (payment_method IN ('cash', 'upi')),
+            date           TEXT    NOT NULL,
+            note           TEXT    NOT NULL DEFAULT '',
+            created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+          )`,
+          `CREATE INDEX IF NOT EXISTS idx_debts_user_date ON debts (user_id, date)`,
+          `CREATE TABLE IF NOT EXISTS debt_payments (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            debt_id        INTEGER NOT NULL REFERENCES debts(id) ON DELETE CASCADE,
+            user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            amount         INTEGER NOT NULL CHECK (amount > 0),
+            payment_method TEXT    NOT NULL DEFAULT 'upi' CHECK (payment_method IN ('cash', 'upi')),
+            date           TEXT    NOT NULL,
+            note           TEXT    NOT NULL DEFAULT '',
+            created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+          )`,
+          `CREATE INDEX IF NOT EXISTS idx_debt_payments_debt ON debt_payments (debt_id)`,
         ],
         'write',
       );
 
-      const cols = await client.execute('PRAGMA table_info(settings)');
-      if (!cols.rows.some((c) => c.name === 'daily_allowance')) {
+      const settingsCols = await client.execute('PRAGMA table_info(settings)');
+      if (!settingsCols.rows.some((c) => c.name === 'daily_allowance')) {
         await client.execute('ALTER TABLE settings ADD COLUMN daily_allowance INTEGER NOT NULL DEFAULT 0');
+      }
+      if (!settingsCols.rows.some((c) => c.name === 'theme')) {
+        await client.execute("ALTER TABLE settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'light'");
+      }
+
+      const txCols = await client.execute('PRAGMA table_info(transactions)');
+      if (!txCols.rows.some((c) => c.name === 'payment_method')) {
+        await client.execute(
+          "ALTER TABLE transactions ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'upi'",
+        );
       }
     })();
   }

@@ -3,6 +3,7 @@ import { api, setCsrfToken, setUnauthorizedHandler } from './api.js';
 import { currentMonth, monthLabel, shiftMonth } from './lib/format.js';
 import AuthPage from './components/AuthPage.jsx';
 import Dashboard from './components/Dashboard.jsx';
+import DebtsPage from './components/DebtsPage.jsx';
 import SettingsPage from './components/SettingsPage.jsx';
 import TransactionsPage from './components/TransactionsPage.jsx';
 
@@ -24,6 +25,11 @@ const TABS = [
     icon: icon(<><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" /><circle cx="3.5" cy="12" r="1" /><circle cx="3.5" cy="18" r="1" /></>),
   },
   {
+    id: 'debts',
+    label: 'Lend/Borrow',
+    icon: icon(<><path d="M7 10l5-5 5 5" /><path d="M12 5v10" /><path d="M17 14l-5 5-5-5" /></>),
+  },
+  {
     id: 'settings',
     label: 'Settings',
     icon: icon(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>),
@@ -37,13 +43,19 @@ export default function App() {
   const [month, setMonth] = useState(currentMonth());
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const isDark = settings?.theme === 'dark';
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
+
   const signedOut = useCallback(() => {
     setCsrfToken('');
     setSettings(null);
+    document.documentElement.classList.remove('dark');
     setAuth({ status: 'out', user: null });
   }, []);
 
-  // On first load, find out whether the session cookie is still valid.
   useEffect(() => {
     setUnauthorizedHandler(signedOut);
     api
@@ -61,6 +73,17 @@ export default function App() {
   }, [auth.status]);
 
   const changed = useCallback(() => setRefreshKey((k) => k + 1), []);
+
+  async function toggleTheme() {
+    const nextTheme = isDark ? 'light' : 'dark';
+    setSettings((s) => (s ? { ...s, theme: nextTheme } : { theme: nextTheme }));
+    try {
+      const updated = await api.patch('/settings/theme', { theme: nextTheme });
+      setSettings(updated);
+    } catch {
+      /* ignore */
+    }
+  }
 
   function goTo(id) {
     setTab(id);
@@ -84,18 +107,17 @@ export default function App() {
   }
 
   const currency = settings?.currency ?? '₹';
-  const showMonthPicker = tab !== 'settings';
+  const showMonthPicker = tab === 'dashboard' || tab === 'transactions';
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:py-3">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-bold text-white">L</div>
             <span className="text-lg font-bold">Ledgerly</span>
           </div>
 
-          {/* Desktop / tablet navigation */}
           <nav className="hidden gap-1 sm:flex" aria-label="Main">
             {TABS.map((t) => (
               <button
@@ -103,7 +125,9 @@ export default function App() {
                 onClick={() => goTo(t.id)}
                 aria-current={tab === t.id ? 'page' : undefined}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  tab === t.id ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'
+                  tab === t.id
+                    ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
                 {t.label}
@@ -111,10 +135,18 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-3 text-sm">
-            <span className="hidden max-w-[200px] truncate text-slate-500 md:inline" title={auth.user.email}>
+          <div className="flex items-center gap-2 sm:gap-3 text-sm">
+            <span className="hidden max-w-[200px] truncate text-slate-500 dark:text-slate-400 md:inline" title={auth.user.email}>
               {auth.user.email}
             </span>
+            <button
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="btn btn-secondary !min-h-0 px-2.5 py-1.5"
+            >
+              {isDark ? '☀️' : '🌙'}
+            </button>
             <button onClick={logout} className="btn btn-secondary !min-h-0 px-3 py-1.5">Log out</button>
           </div>
         </div>
@@ -144,6 +176,7 @@ export default function App() {
         {tab === 'transactions' && (
           <TransactionsPage month={month} refreshKey={refreshKey} currency={currency} onChanged={changed} />
         )}
+        {tab === 'debts' && <DebtsPage currency={currency} />}
         {tab === 'settings' && (
           <SettingsPage
             settings={settings}
@@ -156,19 +189,20 @@ export default function App() {
         )}
       </main>
 
-      {/* Phone navigation: fixed bottom tab bar, clear of the iOS home indicator */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden dark:border-slate-800 dark:bg-slate-900/95"
       >
-        <ul className="mx-auto grid max-w-md grid-cols-3">
+        <ul className="mx-auto grid max-w-md grid-cols-4">
           {TABS.map((t) => (
             <li key={t.id}>
               <button
                 onClick={() => goTo(t.id)}
                 aria-current={tab === t.id ? 'page' : undefined}
                 className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
-                  tab === t.id ? 'text-indigo-600' : 'text-slate-500 active:text-slate-700'
+                  tab === t.id
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-slate-500 active:text-slate-700 dark:text-slate-400'
                 }`}
               >
                 {t.icon}
