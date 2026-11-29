@@ -23,10 +23,11 @@ export function initDb() {
       await client.batch(
         [
           `CREATE TABLE IF NOT EXISTS users (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            email         TEXT    NOT NULL UNIQUE COLLATE NOCASE,
-            password_hash TEXT    NOT NULL,
-            created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+            id                INTEGER PRIMARY KEY AUTOINCREMENT,
+            email             TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash     TEXT    NOT NULL,
+            recovery_pin_hash TEXT,
+            created_at        TEXT    NOT NULL DEFAULT (datetime('now'))
           )`,
           `CREATE TABLE IF NOT EXISTS settings (
             user_id              INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -75,6 +76,11 @@ export function initDb() {
         ],
         'write',
       );
+
+      const userCols = await client.execute('PRAGMA table_info(users)');
+      if (!userCols.rows.some((c) => c.name === 'recovery_pin_hash')) {
+        await client.execute('ALTER TABLE users ADD COLUMN recovery_pin_hash TEXT');
+      }
 
       const settingsCols = await client.execute('PRAGMA table_info(settings)');
       if (!settingsCols.rows.some((c) => c.name === 'daily_allowance')) {

@@ -128,3 +128,30 @@ export const debtPaymentSchema = z
     note: noteSchema.default(''),
   })
   .strict();
+
+export const recoveryPinSchema = z
+  .string({ required_error: 'Recovery PIN is required' })
+  .trim()
+  .regex(/^\d{6}$/, 'Recovery PIN must be exactly 6 digits');
+
+export const signupWithPinSchema = z
+  .object({
+    email,
+    password: newPassword,
+    recoveryPin: recoveryPinSchema,
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    email,
+    recoveryPin: recoveryPinSchema,
+    newPassword,
+  })
+  .strict();
+
+export const updatePinSchema = z
+  .object({
+    recoveryPin: recoveryPinSchema,
+  })
+  .strict();
