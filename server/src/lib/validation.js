@@ -11,8 +11,6 @@ const money = (label, { min = 0, max = 1_000_000_000 } = {}) =>
     .max(max, `${label} is too large`)
     .refine(twoDecimals, `${label}: use at most 2 decimal places`);
 
-// ---- Transactions -----------------------------------------------------------
-
 export const amountSchema = z
   .number({ required_error: 'Amount is required', invalid_type_error: 'Amount must be a number' })
   .positive('Amount must be greater than 0')
@@ -24,21 +22,23 @@ export const dateSchema = z
   .refine(isValidDate, 'Invalid date (use YYYY-MM-DD)')
   .refine((s) => s >= '2000-01-01' && s <= '2100-12-31', 'Date is out of range');
 
-// Control characters (incl. newlines/tabs) are collapsed to spaces.
 export const noteSchema = z
   .string()
   .max(200, 'Note is too long (max 200 characters)')
   .transform((s) => s.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim());
+
+export const paymentMethodSchema = z.enum(['cash', 'upi']).default('upi');
 
 export const transactionSchema = z
   .object({
     type: z.enum(['expense', 'income']).default('expense'),
     amount: amountSchema,
     category: z.string().trim().max(40).optional(),
+    paymentMethod: paymentMethodSchema,
     date: dateSchema,
     note: noteSchema.default(''),
   })
-  .strict() // unknown keys are rejected (no mass assignment)
+  .strict()
   .superRefine((v, ctx) => {
     if (v.type === 'expense' && !EXPENSE_CATEGORIES.includes(v.category)) {
       ctx.addIssue({ code: 'custom', path: ['category'], message: 'Choose a valid category' });
@@ -52,6 +52,7 @@ export const listQuerySchema = z.object({
   month: z.string().refine(isValidMonth, 'Invalid month').optional(),
   type: z.enum(['expense', 'income']).optional(),
   category: z.string().max(40).optional(),
+  paymentMethod: z.enum(['cash', 'upi']).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
@@ -59,8 +60,6 @@ export const listQuerySchema = z.object({
 export const summaryQuerySchema = z.object({
   month: z.string().refine(isValidMonth, 'Invalid month').optional(),
 });
-
-// ---- Settings ---------------------------------------------------------------
 
 export const settingsSchema = z
   .object({
@@ -74,10 +73,11 @@ export const settingsSchema = z
       .min(1, 'Currency is required')
       .max(4, 'Currency symbol is too long')
       .refine((s) => !/[\u0000-\u001F\u007F<>&"']/.test(s), 'Invalid currency symbol'),
+    theme: z.enum(['light', 'dark']).optional(),
   })
   .strict();
 
-// ---- Auth -------------------------------------------------------------------
+export const themeSchema = z.object({ theme: z.enum(['light', 'dark']) }).strict();
 
 const email = z
   .string({ required_error: 'Email is required' })
@@ -101,13 +101,9 @@ export const loginSchema = z
   })
   .strict();
 
-// ---- CSV import -------------------------------------------------------------
-
 export const importBodySchema = z
   .object({ csv: z.string().min(1, 'The file is empty').max(2_000_000, 'File is too large (max 2 MB)') })
   .strict();
-
-// ---- Lend / Borrow ----------------------------------------------------------
 
 export const debtSchema = z
   .object({
