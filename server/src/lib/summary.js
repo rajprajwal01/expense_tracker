@@ -1,73 +1,82 @@
-import { db } from '../db.js';
+import { queryAll, queryGet } from '../db.js';
 import { addDays, monthBounds, monthOf, todayStr } from './dates.js';
 import { fromMinor } from './money.js';
 
-const qSettings = db.prepare(
-  `SELECT monthly_income, daily_allowance, monthly_savings_goal, starting_savings, currency
-   FROM settings WHERE user_id = ?`,
-);
-const qMonthTotals = db.prepare(
-  `SELECT type, SUM(amount) AS t FROM transactions
-   WHERE user_id = ? AND date >= ? AND date < ? GROUP BY type`,
-);
-const qDaily = db.prepare(
-  `SELECT date, SUM(amount) AS t FROM transactions
-   WHERE user_id = ? AND type = 'expense' AND date >= ? AND date <= ? GROUP BY date`,
-);
-const qCategories = db.prepare(
-  `SELECT category, SUM(amount) AS t FROM transactions
-   WHERE user_id = ? AND type = 'expense' AND date >= ? AND date < ?
-   GROUP BY category ORDER BY t DESC`,
-);
-const qDayReceived = db.prepare(`
-  SELECT COALESCE(SUM(amount), 0) AS t FROM transactions
-  WHERE user_id = ? AND type = 'income' AND date = ?
-`);
-
-const qWallet = db.prepare(`
-  SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0) AS t
-  FROM transactions WHERE user_id = ?
-`);
-
-const qDaySpent = db.prepare(
-  `SELECT COALESCE(SUM(amount), 0) AS t FROM transactions
-   WHERE user_id = ? AND type = 'expense' AND date = ?`,
-);
-
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
-/**
- * Money coming in has three parts:
- *  - monthly income (optional fixed amount, counted in full for the month)
- *  - daily allowance x days elapsed (e.g. money a parent gives every day; accrues automatically)
- *  - money received: one-off income entries you log
- * "Expected" income is the full-month figure used for budgeting; "received" is what has arrived so far.
- */
-export function buildSummary(userId, month, today = todayStr()) {
-  const s = qSettings.get(userId) ?? {
+export async function buildSummary(userId, month, today = todayStr()) {
+  const { start, endExclusive, daysInMonth } = monthBounds(month);
+  const weekStart = addDays(today, -6);
+
+  const [settingsRow, monthTotalRows, dayRecRow, daySpentRow, walletRow, dailyRows, weekRows, catRows] =
+    await Promise.all([
+      queryGet(
+        `SELECT monthly_income, daily_allowance, monthly_savings_goal, starting_savings, currency
+         FROM settings WHERE user_id = ?`,
+        [userId],
+      ),
+      queryAll(
+        `SELECT type, SUM(amount) AS t FROM transactions
+         WHERE user_id = ? AND date >= ? AND date < ? GROUP BY type`,
+        [userId, start, endExclusive],
+      ),
+      queryGet(
+        `SELECT COALESCE(SUM(amount), 0) AS t FROM transactions
+         WHERE user_id = ? AND type = 'income' AND date = ?`,
+        [userId, today],
+      ),
+      queryGet(
+        `SELECT COALESCE(SUM(amount), 0) AS t FROM transactions
+         WHERE user_id = ? AND type = 'expense' AND date = ?`,
+        [userId, today],
+      ),
+      queryGet(
+        `SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0) AS t
+         FROM transactions WHERE user_id = ?`,
+        [userId],
+      ),
+      queryAll(
+        `SELECT date, SUM(amount) AS t FROM transactions
+         WHERE user_id = ? AND type = 'expense' AND date >= ? AND date <= ? GROUP BY date`,
+        [userId, start, addDays(endExclusive, -1)],
+      ),
+      queryAll(
+        `SELECT date, SUM(amount) AS t FROM transactions
+         WHERE user_id = ? AND type = 'expense' AND date >= ? AND date <= ? GROUP BY date`,
+        [userId, weekStart, today],
+      ),
+      queryAll(
+        `SELECT category, SUM(amount) AS t FROM transactions
+         WHERE user_id = ? AND type = 'expense' AND date >= ? AND date < ?
+         GROUP BY category ORDER BY t DESC`,
+        [userId, start, endExclusive],
+      ),
+    ]);
+
+  const s = settingsRow ?? {
     monthly_income: 0,
     daily_allowance: 0,
     monthly_savings_goal: 0,
     starting_savings: 0,
     currency: '₹',
   };
-  const { start, endExclusive, daysInMonth } = monthBounds(month);
+
   const currentMonth = monthOf(today);
   const relation = month === currentMonth ? 'current' : month < currentMonth ? 'past' : 'future';
   const daysElapsed =
     relation === 'current' ? Number(today.slice(8, 10)) : relation === 'past' ? daysInMonth : 0;
 
-  const totals = Object.fromEntries(qMonthTotals.all(userId, start, endExclusive).map((r) => [r.type, r.t]));
+  const totals = Object.fromEntries(monthTotalRows.map((r) => [r.type, Number(r.t)]));
   const extraIncome = totals.income ?? 0;
   const spent = totals.expense ?? 0;
 
-  const allowanceMonth = s.daily_allowance * daysInMonth;
-  const allowanceSoFar = s.daily_allowance * daysElapsed;
-  const income = s.monthly_income + allowanceMonth + extraIncome; // expected for the whole month
-  const received = s.monthly_income + allowanceSoFar + extraIncome; // arrived so far
+  const allowanceMonth = Number(s.daily_allowance) * daysInMonth;
+  const allowanceSoFar = Number(s.daily_allowance) * daysElapsed;
+  const income = Number(s.monthly_income) + allowanceMonth + extraIncome;
+  const received = Number(s.monthly_income) + allowanceSoFar + extraIncome;
 
-  const goal = s.monthly_savings_goal;
-  const budget = Math.max(income - goal, 0); // what you may spend and still hit the goal
+  const goal = Number(s.monthly_savings_goal);
+  const budget = Math.max(income - goal, 0);
   const dailyBudget = budget / daysInMonth;
   const paceAllowance = dailyBudget * daysElapsed;
 
@@ -81,13 +90,11 @@ export function buildSummary(userId, month, today = todayStr()) {
   if (spent > budget) status = 'over_budget';
   else if (relation === 'current' && spent > paceAllowance + 1) status = 'above_pace';
 
-  const todayReceived = qDayReceived.get(userId, today).t;
-  const todaySpent = qDaySpent.get(userId, today).t;
-  const walletTotal = (s.starting_savings || 0) + qWallet.get(userId).t;
+  const todayReceived = Number(dayRecRow?.t ?? 0);
+  const todaySpent = Number(daySpentRow?.t ?? 0);
+  const walletTotal = Number(s.starting_savings || 0) + Number(walletRow?.t ?? 0);
 
-
-  // Month chart: daily spend plus cumulative spend vs. the budget pace.
-  const dailyMap = new Map(qDaily.all(userId, start, addDays(endExclusive, -1)).map((r) => [r.date, r.t]));
+  const dailyMap = new Map(dailyRows.map((r) => [r.date, Number(r.t)]));
   let cum = 0;
   const dailySeries = [];
   for (let day = 1; day <= daysInMonth; day++) {
@@ -104,19 +111,16 @@ export function buildSummary(userId, month, today = todayStr()) {
     });
   }
 
-  // Last 7 days ending today (independent of the selected month).
-  const weekStart = addDays(today, -6);
-  const weekMap = new Map(qDaily.all(userId, weekStart, today).map((r) => [r.date, r.t]));
+  const weekMap = new Map(weekRows.map((r) => [r.date, Number(r.t)]));
   const week = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(weekStart, i);
     return { date, spent: fromMinor(weekMap.get(date) ?? 0) };
   });
 
-  const catRows = qCategories.all(userId, start, endExclusive);
   const categories = catRows.map((r) => ({
     category: r.category,
-    amount: fromMinor(r.t),
-    share: spent > 0 ? r.t / spent : 0,
+    amount: fromMinor(Number(r.t)),
+    share: spent > 0 ? Number(r.t) / spent : 0,
   }));
 
   return {
@@ -126,10 +130,13 @@ export function buildSummary(userId, month, today = todayStr()) {
     daysInMonth,
     daysElapsed,
     currency: s.currency,
-    setupNeeded: s.monthly_income === 0 && s.daily_allowance === 0 && s.monthly_savings_goal === 0,
+    setupNeeded:
+      Number(s.monthly_income) === 0 &&
+      Number(s.daily_allowance) === 0 &&
+      Number(s.monthly_savings_goal) === 0,
     income: {
-      baseline: fromMinor(s.monthly_income),
-      dailyAllowance: fromMinor(s.daily_allowance),
+      baseline: fromMinor(Number(s.monthly_income)),
+      dailyAllowance: fromMinor(Number(s.daily_allowance)),
       allowanceSoFar: fromMinor(allowanceSoFar),
       extra: fromMinor(extraIncome),
       total: fromMinor(income),
@@ -145,7 +152,6 @@ export function buildSummary(userId, month, today = todayStr()) {
     todayReceived: fromMinor(todayReceived),
     todaySpent: fromMinor(todaySpent),
     todaySaved: fromMinor(todayReceived - todaySpent),
-
     todayRemaining: fromMinor(dailyBudget - todaySpent),
     budgetUsed: budget > 0 ? clamp(spent / budget, 0, 10) : spent > 0 ? 1 : 0,
     savedSoFar: fromMinor(savedSoFar),

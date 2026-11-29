@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import { config } from '../config.js';
-import { db } from '../db.js';
+import { queryGet, withTx } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { csrfProtect } from '../middleware/security.js';
 import { HttpError, h, parse } from '../lib/http.js';
@@ -12,7 +12,6 @@ import { loginSchema, signupSchema } from '../lib/validation.js';
 
 const router = Router();
 
-// Only failed logins count toward the limit, so normal use is never throttled.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: config.authRateMax,
@@ -29,17 +28,18 @@ const signupLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again later.' },
 });
 
-// Compared against when the email is unknown so response time does not reveal valid emails.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', config.bcryptCost);
 
-const findByEmail = db.prepare('SELECT id, email, password_hash FROM users WHERE email = ?');
-const insertUser = db.prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)');
-const insertSettings = db.prepare('INSERT INTO settings (user_id) VALUES (?)');
-const createUser = db.transaction((email, hash) => {
-  const { lastInsertRowid } = insertUser.run(email, hash);
-  insertSettings.run(lastInsertRowid);
-  return { id: Number(lastInsertRowid), email };
-});
+async function createUser(email, hash) {
+  return withTx(async (tx) => {
+    const { lastInsertRowid } = await tx.run(
+      'INSERT INTO users (email, password_hash) VALUES (?, ?)',
+      [email, hash],
+    );
+    await tx.run('INSERT INTO settings (user_id) VALUES (?)', [lastInsertRowid]);
+    return { id: Number(lastInsertRowid), email };
+  });
+}
 
 function issueSession(res, user) {
   const csrf = crypto.randomBytes(32).toString('hex');
@@ -49,8 +49,8 @@ function issueSession(res, user) {
     subject: String(user.id),
   });
   res.cookie(config.cookieName, token, {
-    httpOnly: true, // not readable from JavaScript (limits XSS impact)
-    sameSite: 'strict', // not sent on cross-site requests (CSRF defence)
+    httpOnly: true,
+    sameSite: 'strict',
     secure: config.cookieSecure,
     maxAge: config.sessionDays * 24 * 60 * 60 * 1000,
     path: '/',
@@ -72,9 +72,12 @@ router.post(
 
     let user;
     try {
-      user = createUser(email, hash);
+      user = await createUser(email, hash);
     } catch (err) {
-      if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      if (
+        err.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+        String(err.message || '').includes('UNIQUE constraint failed')
+      ) {
         throw new HttpError(409, 'Could not create an account with those details');
       }
       throw err;
@@ -89,11 +92,11 @@ router.post(
   loginLimiter,
   h(async (req, res) => {
     const { email, password } = parse(loginSchema, req.body);
-    const row = findByEmail.get(email);
+    const row = await queryGet('SELECT id, email, password_hash FROM users WHERE email = ?', [email]);
     const ok = await bcrypt.compare(password, row ? row.password_hash : DUMMY_HASH);
     if (!row || !ok) throw new HttpError(401, 'Invalid email or password');
 
-    const user = { id: row.id, email: row.email };
+    const user = { id: Number(row.id), email: row.email };
     const csrfToken = issueSession(res, user);
     res.json({ user, csrfToken });
   }),

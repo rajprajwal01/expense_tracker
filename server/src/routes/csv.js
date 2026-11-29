@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { parse as parseCsv } from 'csv-parse/sync';
-import { db } from '../db.js';
+import { queryAll, withTx } from '../db.js';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY } from '../lib/constants.js';
 import { todayStr } from '../lib/dates.js';
 import { HttpError, h, parse } from '../lib/http.js';
@@ -12,19 +12,6 @@ const router = Router();
 const MAX_ROWS = 5000;
 const CATEGORY_LOOKUP = new Map(EXPENSE_CATEGORIES.map((c) => [c.toLowerCase(), c]));
 
-const selectAll = db.prepare(
-  'SELECT date, type, category, amount, note FROM transactions WHERE user_id = ? ORDER BY date, id',
-);
-const selectExistingRange = db.prepare(
-  `SELECT date, type, category, amount, note, COUNT(*) AS c FROM transactions
-   WHERE user_id = ? AND date >= ? AND date <= ? GROUP BY date, type, category, amount, note`,
-);
-const insertTx = db.prepare(
-  'INSERT INTO transactions (user_id, type, amount, category, date, note) VALUES (?, ?, ?, ?, ?, ?)',
-);
-
-// CSV/formula-injection defence: cells that start with = + - @ (or tab/CR) get a leading '
-// so spreadsheet apps show them as text instead of executing them. Import reverses this.
 function csvCell(value) {
   let s = String(value ?? '');
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
@@ -35,11 +22,15 @@ const unquoteCell = (s) => String(s ?? '').replace(/^'(?=[=+\-@\t\r])/, '');
 
 router.get(
   '/export',
-  h((req, res) => {
+  h(async (req, res) => {
+    const rows = await queryAll(
+      'SELECT date, type, category, amount, note FROM transactions WHERE user_id = ? ORDER BY date, id',
+      [req.user.id],
+    );
     const lines = ['date,type,category,amount,note'];
-    for (const r of selectAll.iterate(req.user.id)) {
+    for (const r of rows) {
       lines.push(
-        [r.date, r.type, r.category, fromMinor(r.amount).toFixed(2), r.note].map(csvCell).join(','),
+        [r.date, r.type, r.category, fromMinor(Number(r.amount)).toFixed(2), r.note].map(csvCell).join(','),
       );
     }
     res.set({
@@ -47,13 +38,13 @@ router.get(
       'Content-Disposition': `attachment; filename="expenses-${todayStr()}.csv"`,
       'Cache-Control': 'no-store',
     });
-    res.send(`﻿${lines.join('\r\n')}\r\n`); // BOM so Excel reads UTF-8 (e.g. ₹) correctly
+    res.send(`\uFEFF${lines.join('\r\n')}\r\n`);
   }),
 );
 
 router.post(
   '/import',
-  h((req, res) => {
+  h(async (req, res) => {
     const { csv } = parse(importBodySchema, req.body);
 
     let records;
@@ -74,11 +65,10 @@ router.post(
       throw new HttpError(400, 'The CSV needs at least "date" and "amount" columns');
     }
 
-    // Validate every row first; the import is all-or-nothing.
     const rows = [];
     const errors = [];
     records.forEach((rec, i) => {
-      const line = i + 2; // +1 for the header, +1 for 1-based numbering
+      const line = i + 2;
       const type = String(rec.type || 'expense').toLowerCase();
       const amountText = String(rec.amount ?? '').trim();
       if (!/^\d{1,10}(\.\d{1,2})?$/.test(amountText)) {
@@ -113,32 +103,37 @@ router.post(
 
     const keyOf = (r) => JSON.stringify([r.date, r.type, r.category, r.minor, r.note]);
 
-    const doImport = db.transaction(() => {
-      // Skip rows that are already stored (so re-importing a backup does not duplicate data).
-      // Counting duplicates keeps two genuinely identical purchases on one day intact.
+    const imported = await withTx(async (tx) => {
       const dates = rows.map((r) => r.date).sort();
+      const existing = await tx.all(
+        `SELECT date, type, category, amount, note, COUNT(*) AS c FROM transactions
+         WHERE user_id = ? AND date >= ? AND date <= ? GROUP BY date, type, category, amount, note`,
+        [req.user.id, dates[0], dates[dates.length - 1]],
+      );
       const inDb = new Map();
-      for (const e of selectExistingRange.all(req.user.id, dates[0], dates[dates.length - 1])) {
-        inDb.set(keyOf({ ...e, minor: e.amount }), e.c);
+      for (const e of existing) {
+        inDb.set(keyOf({ ...e, minor: Number(e.amount) }), Number(e.c));
       }
       const inFile = new Map();
       for (const r of rows) inFile.set(keyOf(r), (inFile.get(keyOf(r)) ?? 0) + 1);
       const remaining = new Map();
       for (const [k, n] of inFile) remaining.set(k, Math.max(0, n - (inDb.get(k) ?? 0)));
 
-      let imported = 0;
+      let count = 0;
       for (const r of rows) {
         const k = keyOf(r);
         if (remaining.get(k) > 0) {
           remaining.set(k, remaining.get(k) - 1);
-          insertTx.run(req.user.id, r.type, r.minor, r.category, r.date, r.note);
-          imported++;
+          await tx.run(
+            'INSERT INTO transactions (user_id, type, amount, category, date, note) VALUES (?, ?, ?, ?, ?, ?)',
+            [req.user.id, r.type, r.minor, r.category, r.date, r.note],
+          );
+          count++;
         }
       }
-      return imported;
+      return count;
     });
 
-    const imported = doImport();
     res.json({ imported, skippedDuplicates: rows.length - imported });
   }),
 );

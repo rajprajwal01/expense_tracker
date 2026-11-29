@@ -8,10 +8,10 @@ const router = Router();
 
 router.get(
   '/',
-  h((req, res) => {
+  h(async (req, res) => {
     const { month } = parse(summaryQuerySchema, req.query);
     const today = todayStr();
-    res.json(buildSummary(req.user.id, month ?? monthOf(today), today));
+    res.json(await buildSummary(req.user.id, month ?? monthOf(today), today));
   }),
 );
 
