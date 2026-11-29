@@ -7,6 +7,7 @@ export default function AuthPage({ onAuthed }) {
   const [allowSignup, setAllowSignup] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [recoveryPin, setRecoveryPin] = useState('');
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -16,23 +17,47 @@ export default function AuthPage({ onAuthed }) {
       .get('/auth/config')
       .then((c) => {
         setAllowSignup(c.allowSignup);
-        if (!c.allowSignup) setMode('login');
+        if (!c.allowSignup && mode === 'signup') setMode('login');
       })
       .catch(() => {});
   }, []);
 
+  function switchMode(next) {
+    setMode(next);
+    setErrors({});
+    setServerError('');
+    setPassword('');
+    setRecoveryPin('');
+  }
+
   async function submit(e) {
     e.preventDefault();
     setServerError('');
-    const errs = validateAuth({ mode, email, password });
+    const errs = validateAuth({ mode, email, password, recoveryPin });
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
     setBusy(true);
     try {
-      const data = await api.post(`/auth/${mode}`, { email: email.trim(), password });
+      let data;
+      if (mode === 'signup') {
+        data = await api.post('/auth/signup', {
+          email: email.trim(),
+          password,
+          recoveryPin: recoveryPin.trim(),
+        });
+      } else if (mode === 'reset') {
+        data = await api.post('/auth/reset-password', {
+          email: email.trim(),
+          recoveryPin: recoveryPin.trim(),
+          newPassword: password,
+        });
+      } else {
+        data = await api.post('/auth/login', { email: email.trim(), password });
+      }
       setCsrfToken(data.csrfToken);
       setPassword('');
+      setRecoveryPin('');
       onAuthed(data.user);
     } catch (err) {
       setServerError(err.message);
@@ -42,6 +67,7 @@ export default function AuthPage({ onAuthed }) {
   }
 
   const isSignup = mode === 'signup';
+  const isReset = mode === 'reset';
 
   return (
     <div className="flex min-h-dvh items-center justify-center px-4 py-8 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -51,11 +77,13 @@ export default function AuthPage({ onAuthed }) {
             L
           </div>
           <h1 className="text-2xl font-bold">Ledgerly</h1>
-          <p className="mt-1 text-sm text-slate-500">Your private daily expense tracker</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Your private daily expense tracker</p>
         </div>
 
         <form onSubmit={submit} noValidate className="card space-y-4">
-          <h2 className="text-lg font-semibold">{isSignup ? 'Create your account' : 'Sign in'}</h2>
+          <h2 className="text-lg font-semibold">
+            {isSignup ? 'Create your account' : isReset ? 'Reset password' : 'Sign in'}
+          </h2>
 
           <div>
             <label htmlFor="email" className="label">Email</label>
@@ -72,12 +100,54 @@ export default function AuthPage({ onAuthed }) {
             {errors.email && <p className="field-error">{errors.email}</p>}
           </div>
 
+          {(isSignup || isReset) && (
+            <div>
+              <label htmlFor="recovery-pin" className="label">
+                {isSignup ? '6-Digit Recovery PIN' : 'Your 6-Digit Recovery PIN'}
+              </label>
+              <input
+                id="recovery-pin"
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                placeholder="e.g. 482910"
+                value={recoveryPin}
+                onChange={(e) => setRecoveryPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className={`input tracking-widest ${errors.recoveryPin ? 'input-error' : ''}`}
+                aria-invalid={Boolean(errors.recoveryPin)}
+              />
+              {errors.recoveryPin ? (
+                <p className="field-error">{errors.recoveryPin}</p>
+              ) : (
+                isSignup && (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Save this 6-digit PIN—you'll use it if you ever forget your password.
+                  </p>
+                )
+              )}
+            </div>
+          )}
+
           <div>
-            <label htmlFor="password" className="label">Password</label>
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="password" className="label">
+                {isReset ? 'New Password' : 'Password'}
+              </label>
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('reset')}
+                  className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
             <input
               id="password"
               type="password"
-              autoComplete={isSignup ? 'new-password' : 'current-password'}
+              autoComplete={isSignup || isReset ? 'new-password' : 'current-password'}
               maxLength={200}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -85,36 +155,47 @@ export default function AuthPage({ onAuthed }) {
               aria-invalid={Boolean(errors.password)}
             />
             {errors.password && <p className="field-error">{errors.password}</p>}
-            {isSignup && !errors.password && (
-              <p className="mt-1 text-xs text-slate-500">At least 10 characters, with letters and numbers.</p>
+            {(isSignup || isReset) && !errors.password && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                At least 10 characters, with letters and numbers.
+              </p>
             )}
           </div>
 
           {serverError && (
-            <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
               {serverError}
             </p>
           )}
 
           <button type="submit" disabled={busy} className="btn btn-primary w-full">
-            {busy ? 'Please wait…' : isSignup ? 'Sign up' : 'Sign in'}
+            {busy ? 'Please wait…' : isSignup ? 'Sign up' : isReset ? 'Reset & sign in' : 'Sign in'}
           </button>
 
-          {allowSignup && (
-            <p className="text-center text-sm text-slate-500">
-              {isSignup ? 'Already have an account?' : 'New here?'}{' '}
+          {isReset ? (
+            <p className="text-center text-sm text-slate-500 dark:text-slate-400">
+              Remembered your password?{' '}
               <button
                 type="button"
-                className="font-semibold text-indigo-600 hover:underline"
-                onClick={() => {
-                  setMode(isSignup ? 'login' : 'signup');
-                  setErrors({});
-                  setServerError('');
-                }}
+                className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                onClick={() => switchMode('login')}
               >
-                {isSignup ? 'Sign in' : 'Create an account'}
+                Back to sign in
               </button>
             </p>
+          ) : (
+            allowSignup && (
+              <p className="text-center text-sm text-slate-500 dark:text-slate-400">
+                {isSignup ? 'Already have an account?' : 'New here?'}{' '}
+                <button
+                  type="button"
+                  className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                  onClick={() => switchMode(isSignup ? 'login' : 'signup')}
+                >
+                  {isSignup ? 'Sign in' : 'Create an account'}
+                </button>
+              </p>
+            )
           )}
         </form>
       </div>

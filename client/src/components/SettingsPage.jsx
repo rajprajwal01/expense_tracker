@@ -8,7 +8,7 @@ function Field({ id, label, hint, error, children }) {
     <div>
       <label htmlFor={id} className="label">{label}</label>
       {children}
-      {error ? <p className="field-error">{error}</p> : hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {error ? <p className="field-error">{error}</p> : hint && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
     </div>
   );
 }
@@ -18,18 +18,18 @@ function BudgetPreview({ monthly, daily, goal, currency }) {
   const d = Number(daily);
   const g = Number(goal);
   if (![m, d, g].every(Number.isFinite)) return null;
-  const income = m + d * 30.4; // average month
+  const income = m + d * 30.4;
   if (income <= 0) return null;
   const budget = income - g;
   if (budget < 0) {
     return (
-      <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+      <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
         Your goal is higher than what you receive, so it can't be reached. Lower the goal or raise your income.
       </p>
     );
   }
   return (
-    <p className="rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-900">
+    <p className="rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-200">
       You receive about <strong>{money(income, currency)}</strong> a month, so your spending budget is{' '}
       <strong>{money(budget, currency)}</strong> a month (about <strong>{money(budget / 30.4, currency)}</strong> a day).
     </p>
@@ -105,19 +105,85 @@ function SettingsForm({ settings, onSaved }) {
 
       <BudgetPreview monthly={form.monthlyIncome} daily={form.dailyAllowance} goal={form.monthlySavingsGoal} currency={form.currency} />
 
-      {serverError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{serverError}</p>}
+      {serverError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">{serverError}</p>}
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <button type="submit" disabled={busy} className="btn btn-primary w-full sm:w-auto">{busy ? 'Saving…' : 'Save settings'}</button>
-        {saved && <span className="text-center text-sm text-emerald-600 sm:text-left">Saved ✓</span>}
+        {saved && <span className="text-center text-sm text-emerald-600 dark:text-emerald-400 sm:text-left">Saved ✓</span>}
       </div>
+    </form>
+  );
+}
+
+function RecoveryPinCard() {
+  const [pin, setPin] = useState('');
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function savePin(e) {
+    e.preventDefault();
+    setMsg(null);
+    if (!/^\d{6}$/.test(pin)) {
+      setMsg({ kind: 'error', text: 'Enter exactly 6 digits.' });
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.put('/auth/recovery-pin', { recoveryPin: pin });
+      setPin('');
+      setMsg({ kind: 'ok', text: '6-digit recovery PIN saved ✓' });
+    } catch (err) {
+      setMsg({ kind: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={savePin} className="card space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold">Security Recovery PIN</h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Set or update your 6-digit PIN so you can reset your password on the login screen if you ever forget it.
+        </p>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input
+          type="password"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={6}
+          placeholder="New 6-digit PIN"
+          value={pin}
+          onChange={(e) => {
+            setMsg(null);
+            setPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+          }}
+          className="input tracking-widest sm:w-48"
+        />
+        <button type="submit" disabled={busy} className="btn btn-secondary w-full sm:w-auto">
+          {busy ? 'Saving…' : 'Save PIN'}
+        </button>
+      </div>
+      {msg && (
+        <p
+          role={msg.kind === 'error' ? 'alert' : 'status'}
+          className={`rounded-lg px-3 py-2 text-sm ${
+            msg.kind === 'error'
+              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+              : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+          }`}
+        >
+          {msg.text}
+        </p>
+      )}
     </form>
   );
 }
 
 function DataTools({ onChanged }) {
   const fileRef = useRef(null);
-  const [message, setMessage] = useState(null); // { kind: 'ok' | 'error', text, details? }
+  const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
 
   async function exportCsv() {
@@ -144,7 +210,7 @@ function DataTools({ onChanged }) {
 
   async function importCsv(e) {
     const file = e.target.files?.[0];
-    e.target.value = ''; // allow re-selecting the same file later
+    e.target.value = '';
     if (!file) return;
     setMessage(null);
 
@@ -179,11 +245,11 @@ function DataTools({ onChanged }) {
     <section className="card space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Backup &amp; restore</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Export all your transactions as CSV for a backup, or import a CSV with the columns{' '}
-          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">date,type,category,amount,note</code>. Only{' '}
-          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">date</code> and{' '}
-          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">amount</code> are required. Dates must be YYYY-MM-DD, and
+          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs dark:bg-slate-800">date,type,category,amount,note</code>. Only{' '}
+          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs dark:bg-slate-800">date</code> and{' '}
+          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs dark:bg-slate-800">amount</code> are required. Dates must be YYYY-MM-DD, and
           unknown categories become "Other". Rows already in your data are skipped, so re-importing a backup is safe.
         </p>
       </div>
@@ -195,7 +261,7 @@ function DataTools({ onChanged }) {
       {message && (
         <p
           role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`rounded-lg px-3 py-2 text-sm ${message.kind === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-800'}`}
+          className={`rounded-lg px-3 py-2 text-sm ${message.kind === 'error' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'}`}
         >
           {message.text}
         </p>
@@ -209,6 +275,7 @@ export default function SettingsPage({ settings, onSettingsSaved, onChanged }) {
   return (
     <div className="space-y-5 sm:space-y-6">
       <SettingsForm settings={settings} onSaved={onSettingsSaved} />
+      <RecoveryPinCard />
       <DataTools onChanged={onChanged} />
     </div>
   );

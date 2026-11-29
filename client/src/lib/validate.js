@@ -1,6 +1,3 @@
-// Client-side validation gives instant feedback. The server re-validates everything
-// (never trust the client), so these rules mirror server/src/lib/validation.js.
-
 const AMOUNT_RE = /^\d+(\.\d{1,2})?$/;
 
 function isValidDate(s) {
@@ -26,17 +23,36 @@ export function validateTransaction({ type, amount, category, date, note }, cate
   return errors;
 }
 
-export function validateAuth({ mode, email, password }) {
+function validateNewPassword(password) {
+  if (!password) return 'Enter a password';
+  if (password.length < 10) return 'Use at least 10 characters';
+  if (new TextEncoder().encode(password).length > 72) return 'Password is too long (max 72 bytes)';
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'Include both letters and numbers';
+  return '';
+}
+
+export function validateAuth({ mode, email, password, recoveryPin }) {
   const errors = {};
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254) {
     errors.email = 'Enter a valid email address';
   }
-  if (!password) errors.password = 'Enter your password';
-  else if (mode === 'signup') {
-    if (password.length < 10) errors.password = 'Use at least 10 characters';
-    else if (new TextEncoder().encode(password).length > 72) errors.password = 'Password is too long (max 72 bytes)';
-    else if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) errors.password = 'Include both letters and numbers';
+
+  if (mode === 'login') {
+    if (!password) errors.password = 'Enter your password';
+  } else if (mode === 'signup') {
+    const pwErr = validateNewPassword(password);
+    if (pwErr) errors.password = pwErr;
+    if (!/^\d{6}$/.test((recoveryPin || '').trim())) {
+      errors.recoveryPin = 'Enter a 6-digit PIN (numbers only)';
+    }
+  } else if (mode === 'reset') {
+    if (!/^\d{6}$/.test((recoveryPin || '').trim())) {
+      errors.recoveryPin = 'Enter your 6-digit recovery PIN';
+    }
+    const pwErr = validateNewPassword(password);
+    if (pwErr) errors.password = pwErr;
   }
+
   return errors;
 }
 
