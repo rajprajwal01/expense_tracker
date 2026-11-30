@@ -9,6 +9,8 @@ import { requireAuth } from '../middleware/auth.js';
 import { csrfProtect } from '../middleware/security.js';
 import { HttpError, h, parse } from '../lib/http.js';
 import {
+  changePasswordSchema,
+  deleteAccountSchema,
   loginSchema,
   resetPasswordSchema,
   signupWithPinSchema,
@@ -62,6 +64,15 @@ function issueSession(res, user) {
     path: '/',
   });
   return csrf;
+}
+
+function clearAuthCookie(res) {
+  res.clearCookie(config.cookieName, {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: config.cookieSecure,
+    path: '/',
+  });
 }
 
 router.get('/config', (req, res) => {
@@ -152,17 +163,44 @@ router.put(
   }),
 );
 
+router.put(
+  '/password',
+  requireAuth,
+  csrfProtect,
+  h(async (req, res) => {
+    const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
+    const row = await queryGet('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+    const ok = await bcrypt.compare(currentPassword, row ? row.password_hash : DUMMY_HASH);
+    if (!row || !ok) throw new HttpError(401, 'Current password is incorrect');
+
+    const nextHash = await bcrypt.hash(newPassword, config.bcryptCost);
+    await queryRun('UPDATE users SET password_hash = ? WHERE id = ?', [nextHash, req.user.id]);
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/delete-account',
+  requireAuth,
+  csrfProtect,
+  h(async (req, res) => {
+    const { password } = parse(deleteAccountSchema, req.body);
+    const row = await queryGet('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+    const ok = await bcrypt.compare(password, row ? row.password_hash : DUMMY_HASH);
+    if (!row || !ok) throw new HttpError(401, 'Password is incorrect');
+
+    await queryRun('DELETE FROM users WHERE id = ?', [req.user.id]);
+    clearAuthCookie(res);
+    res.json({ ok: true });
+  }),
+);
+
 router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user, csrfToken: req.csrf });
 });
 
 router.post('/logout', requireAuth, csrfProtect, (req, res) => {
-  res.clearCookie(config.cookieName, {
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: config.cookieSecure,
-    path: '/',
-  });
+  clearAuthCookie(res);
   res.json({ ok: true });
 });
 

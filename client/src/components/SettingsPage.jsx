@@ -181,6 +181,157 @@ function RecoveryPinCard() {
   );
 }
 
+function ChangePasswordCard() {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setMsg(null);
+    if (!currentPassword) {
+      setMsg({ kind: 'error', text: 'Enter your current password.' });
+      return;
+    }
+    if (newPassword.length < 10 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setMsg({ kind: 'error', text: 'New password must be at least 10 characters with letters and numbers.' });
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.put('/auth/password', { currentPassword, newPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setMsg({ kind: 'ok', text: 'Password updated ✓' });
+    } catch (err) {
+      setMsg({ kind: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="card space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold">Change password</h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Update your password while signed in.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input
+          type="password"
+          autoComplete="current-password"
+          placeholder="Current password"
+          value={currentPassword}
+          onChange={(e) => { setMsg(null); setCurrentPassword(e.target.value); }}
+          className="input"
+        />
+        <input
+          type="password"
+          autoComplete="new-password"
+          placeholder="New password (10+ chars)"
+          value={newPassword}
+          onChange={(e) => { setMsg(null); setNewPassword(e.target.value); }}
+          className="input"
+        />
+      </div>
+      <button type="submit" disabled={busy} className="btn btn-secondary w-full sm:w-auto">
+        {busy ? 'Updating…' : 'Update password'}
+      </button>
+      {msg && (
+        <p
+          role={msg.kind === 'error' ? 'alert' : 'status'}
+          className={`rounded-lg px-3 py-2 text-sm ${
+            msg.kind === 'error'
+              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+              : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+          }`}
+        >
+          {msg.text}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function DeleteAccountCard() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    if (!password) {
+      setError('Enter your password to confirm.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.post('/auth/delete-account', { password });
+      window.location.reload();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card space-y-4 border-rose-200 dark:border-rose-900/60">
+      <div>
+        <h2 className="text-lg font-semibold text-rose-600 dark:text-rose-400">Delete account</h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Permanently delete your account and all your transactions, settings, and lend/borrow records. This cannot be undone.
+        </p>
+      </div>
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="btn w-full border border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/50 sm:w-auto"
+        >
+          Delete my account…
+        </button>
+      ) : (
+        <form onSubmit={submit} className="space-y-3">
+          <input
+            type="password"
+            autoComplete="current-password"
+            placeholder="Confirm with your password"
+            value={password}
+            onChange={(e) => { setError(''); setPassword(e.target.value); }}
+            className="input sm:max-w-xs"
+          />
+          {error && (
+            <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn w-full bg-rose-600 text-white hover:bg-rose-700 sm:w-auto"
+            >
+              {busy ? 'Deleting…' : 'Permanently delete'}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setOpen(false); setPassword(''); setError(''); }}
+              className="btn btn-secondary w-full sm:w-auto"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
 function DataTools({ onChanged }) {
   const fileRef = useRef(null);
   const [message, setMessage] = useState(null);
@@ -276,7 +427,9 @@ export default function SettingsPage({ settings, onSettingsSaved, onChanged }) {
     <div className="space-y-5 sm:space-y-6">
       <SettingsForm settings={settings} onSaved={onSettingsSaved} />
       <RecoveryPinCard />
+      <ChangePasswordCard />
       <DataTools onChanged={onChanged} />
+      <DeleteAccountCard />
     </div>
   );
 }

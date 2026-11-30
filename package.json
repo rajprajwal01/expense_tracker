@@ -13,6 +13,6 @@
     "test": "npm --prefix server test"
   },
   "engines": {
-    "node": "18.20.4"
+    "node": ">=22.0.0"
   }
 }
