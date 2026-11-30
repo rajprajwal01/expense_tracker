@@ -11,6 +11,7 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
   const [editing, setEditing] = useState(null);
   const [typeFilter, setTypeFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [methodFilter, setMethodFilter] = useState('all');
   const [search, setSearch] = useState('');
 
   useEffect(() => {
@@ -20,6 +21,7 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
     const params = new URLSearchParams({ month, limit: '500' });
     if (typeFilter !== 'all') params.set('type', typeFilter);
     if (categoryFilter !== 'all') params.set('category', categoryFilter);
+    if (methodFilter !== 'all') params.set('paymentMethod', methodFilter);
     api
       .get(`/transactions?${params}`)
       .then((d) => {
@@ -32,12 +34,17 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
     return () => {
       alive = false;
     };
-  }, [month, refreshKey, typeFilter, categoryFilter]);
+  }, [month, refreshKey, typeFilter, categoryFilter, methodFilter]);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return items;
-    return items.filter((t) => t.note.toLowerCase().includes(q) || t.category.toLowerCase().includes(q));
+    return items.filter(
+      (t) =>
+        t.note.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q) ||
+        (t.paymentMethod || 'upi').toLowerCase().includes(q),
+    );
   }, [items, search]);
 
   async function remove(t) {
@@ -71,12 +78,12 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{monthLabel(month)}</h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {total} transaction{total === 1 ? '' : 's'}
               {total > items.length && ` (showing the latest ${items.length})`}
             </p>
           </div>
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <input
               type="search"
               aria-label="Search notes"
@@ -97,43 +104,76 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
+            <div className="col-span-2 flex gap-1.5 text-xs font-medium sm:col-span-1">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'upi', label: 'UPI' },
+                { id: 'cash', label: 'Cash' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMethodFilter(m.id)}
+                  className={`flex-1 rounded-lg px-2.5 py-2 transition sm:flex-none sm:py-1.5 ${
+                    methodFilter === m.id
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {error && <p role="alert" className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+        {error && <p role="alert" className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">{error}</p>}
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
         {!loading && visible.length === 0 && (
           <p className="py-8 text-center text-sm text-slate-400">No transactions to show.</p>
         )}
 
-        <ul className="divide-y divide-slate-100">
-          {visible.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-              <span
-                className="h-9 w-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: CATEGORY_COLORS[t.category] ?? '#64748b' }}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{t.note || t.category}</p>
-                <p className="text-xs text-slate-500">
-                  {shortDate(t.date)} · {t.category}
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {visible.map((t) => {
+            const isCash = t.paymentMethod === 'cash';
+            return (
+              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+                <span
+                  className="h-9 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: CATEGORY_COLORS[t.category] ?? '#64748b' }}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-sm font-medium">{t.note || t.category}</p>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                        isCash
+                          ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300'
+                          : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+                      }`}
+                    >
+                      {isCash ? 'Cash' : 'UPI'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {shortDate(t.date)} · {t.category}
+                  </p>
+                </div>
+                <p className={`shrink-0 text-sm font-semibold ${t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                  {t.type === 'income' ? '+' : '−'}
+                  {money(t.amount, currency)}
                 </p>
-              </div>
-              <p className={`shrink-0 text-sm font-semibold ${t.type === 'income' ? 'text-emerald-600' : 'text-slate-900'}`}>
-                {t.type === 'income' ? '+' : '−'}
-                {money(t.amount, currency)}
-              </p>
-              {/* On phones the actions sit on their own row as large touch targets */}
-              <div className="flex w-full gap-2 sm:w-auto sm:gap-1">
-                <button onClick={() => { setEditing(t); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="btn btn-secondary flex-1 sm:flex-none sm:px-2.5 sm:py-1 sm:text-xs">
-                  Edit
-                </button>
-                <button onClick={() => remove(t)} className="btn btn-danger flex-1 sm:flex-none sm:px-2.5 sm:py-1 sm:text-xs">
-                  Delete
-                </button>
-              </div>
-            </li>
-          ))}
+                <div className="flex w-full gap-2 sm:w-auto sm:gap-1">
+                  <button onClick={() => { setEditing(t); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="btn btn-secondary flex-1 sm:flex-none sm:px-2.5 sm:py-1 sm:text-xs">
+                    Edit
+                  </button>
+                  <button onClick={() => remove(t)} className="btn btn-danger flex-1 sm:flex-none sm:px-2.5 sm:py-1 sm:text-xs">
+                    Delete
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>

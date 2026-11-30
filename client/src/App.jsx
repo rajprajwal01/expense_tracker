@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { api, setCsrfToken, setUnauthorizedHandler } from './api.js';
 import { currentMonth, monthLabel, shiftMonth } from './lib/format.js';
 import AuthPage from './components/AuthPage.jsx';
 import Dashboard from './components/Dashboard.jsx';
-import DebtsPage from './components/DebtsPage.jsx';
-import SettingsPage from './components/SettingsPage.jsx';
-import TransactionsPage from './components/TransactionsPage.jsx';
+
+const DebtsPage = lazy(() => import('./components/DebtsPage.jsx'));
+const SettingsPage = lazy(() => import('./components/SettingsPage.jsx'));
+const TransactionsPage = lazy(() => import('./components/TransactionsPage.jsx'));
 
 const icon = (path) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true">
@@ -164,29 +165,31 @@ export default function App() {
           </div>
         )}
 
-        {tab === 'dashboard' && (
-          <Dashboard
-            month={month}
-            refreshKey={refreshKey}
-            currency={currency}
-            onChanged={changed}
-            onOpenSettings={() => goTo('settings')}
-          />
-        )}
-        {tab === 'transactions' && (
-          <TransactionsPage month={month} refreshKey={refreshKey} currency={currency} onChanged={changed} />
-        )}
-        {tab === 'debts' && <DebtsPage currency={currency} />}
-        {tab === 'settings' && (
-          <SettingsPage
-            settings={settings}
-            onSettingsSaved={(s) => {
-              setSettings(s);
-              changed();
-            }}
-            onChanged={changed}
-          />
-        )}
+        <Suspense fallback={<p className="p-8 text-center text-sm text-slate-500">Loading…</p>}>
+          {tab === 'dashboard' && (
+            <Dashboard
+              month={month}
+              refreshKey={refreshKey}
+              currency={currency}
+              onChanged={changed}
+              onOpenSettings={() => goTo('settings')}
+            />
+          )}
+          {tab === 'transactions' && (
+            <TransactionsPage month={month} refreshKey={refreshKey} currency={currency} onChanged={changed} />
+          )}
+          {tab === 'debts' && <DebtsPage currency={currency} />}
+          {tab === 'settings' && (
+            <SettingsPage
+              settings={settings}
+              onSettingsSaved={(s) => {
+                setSettings(s);
+                changed();
+              }}
+              onChanged={changed}
+            />
+          )}
+        </Suspense>
       </main>
 
       <nav

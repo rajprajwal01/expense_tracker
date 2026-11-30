@@ -2,6 +2,34 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { clamp, money, shortDate, todayISO } from '../lib/format.js';
 
+const PHONE_STORAGE_KEY = 'ledgerly_person_phones';
+
+function loadPhones() {
+  try {
+    return JSON.parse(localStorage.getItem(PHONE_STORAGE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function savePhone(name, phone) {
+  const clean = phone.replace(/\D/g, '');
+  if (!name.trim() || !clean) return;
+  const map = loadPhones();
+  map[name.trim().toLowerCase()] = clean;
+  try {
+    localStorage.setItem(PHONE_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    /* ignore */
+  }
+}
+
+function formatWaPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  return digits.length === 10 ? `91${digits}` : digits;
+}
+
 function PaymentForm({ debt, currency, onSaved, onCancel }) {
   const [amount, setAmount] = useState(String(debt.remainingAmount));
   const [paymentMethod, setPaymentMethod] = useState('upi');
@@ -104,11 +132,12 @@ export default function DebtsPage({ currency = '₹' }) {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('active');
   const [payingId, setPayingId] = useState(null);
+  const [phones, setPhones] = useState(() => loadPhones());
 
-  // New lend/borrow form state
   const [type, setType] = useState('borrow');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [person, setPerson] = useState('');
+  const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState('');
@@ -148,7 +177,12 @@ export default function DebtsPage({ currency = '₹' }) {
         date,
         note: note.trim(),
       });
+      if (phone.trim()) {
+        savePhone(person, phone);
+        setPhones(loadPhones());
+      }
       setPerson('');
+      setPhone('');
       setAmount('');
       setNote('');
       await load();
@@ -157,6 +191,27 @@ export default function DebtsPage({ currency = '₹' }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function remindOnWhatsApp(d) {
+    const key = d.person.trim().toLowerCase();
+    let num = phones[key] || '';
+    if (!num) {
+      const entered = window.prompt(`Enter ${d.person}'s WhatsApp phone number (10 digits):`);
+      if (!entered) return;
+      const clean = entered.replace(/\D/g, '');
+      if (clean.length < 10) {
+        window.alert('Please enter a valid 10-digit phone number.');
+        return;
+      }
+      savePhone(d.person, clean);
+      setPhones(loadPhones());
+      num = clean;
+    }
+    const waPhone = formatWaPhone(num);
+    const amtText = money(d.remainingAmount, currency);
+    const text = `Hey ${d.person}, quick reminder about ${amtText} pending, can you plz return it by today`;
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   }
 
   async function deleteDebt(d) {
@@ -264,10 +319,31 @@ export default function DebtsPage({ currency = '₹' }) {
                 placeholder="e.g. Ravi"
                 maxLength={80}
                 value={person}
-                onChange={(e) => setPerson(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPerson(val);
+                  const saved = phones[val.trim().toLowerCase()];
+                  if (saved) setPhone(saved);
+                }}
                 className="input"
               />
             </div>
+
+            {type === 'lend' && (
+              <div className="col-span-2 sm:col-span-1">
+                <label htmlFor="debt-phone" className="label">WhatsApp Phone</label>
+                <input
+                  id="debt-phone"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="10-digit number"
+                  maxLength={15}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
+                  className="input"
+                />
+              </div>
+            )}
 
             <div className="col-span-1">
               <label htmlFor="debt-amount" className="label">Amount ({currency})</label>
@@ -431,6 +507,15 @@ export default function DebtsPage({ currency = '₹' }) {
                       className="btn btn-primary flex-1 sm:flex-none sm:px-3 sm:py-1.5 sm:text-xs"
                     >
                       + Add Payment
+                    </button>
+                  )}
+                  {isLend && d.remainingAmount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => remindOnWhatsApp(d)}
+                      className="btn flex-1 bg-emerald-600 text-white hover:bg-emerald-700 sm:flex-none sm:px-3 sm:py-1.5 sm:text-xs"
+                    >
+                      WhatsApp Remind
                     </button>
                   )}
                   <button

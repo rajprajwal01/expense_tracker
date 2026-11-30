@@ -3,6 +3,14 @@ import { api } from '../api.js';
 import { EXPENSE_CATEGORIES, todayISO } from '../lib/format.js';
 import { validateTransaction } from '../lib/validate.js';
 
+const QUICK_PRESETS = [
+  { label: 'Tea', amount: '15', category: 'Food', note: 'Tea' },
+  { label: 'Snacks', amount: '30', category: 'Food', note: 'Snacks' },
+  { label: 'Auto', amount: '50', category: 'Transport', note: 'Auto' },
+  { label: 'Lunch', amount: '80', category: 'Food', note: 'Lunch' },
+  { label: 'Petrol', amount: '200', category: 'Transport', note: 'Petrol' },
+];
+
 export default function TransactionForm({ initial, currency = '₹', onSaved, onCancel }) {
   const editing = Boolean(initial?.id);
   const [type, setType] = useState(initial?.type ?? 'expense');
@@ -14,6 +22,14 @@ export default function TransactionForm({ initial, currency = '₹', onSaved, on
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  function applyPreset(p) {
+    setType('expense');
+    setAmount(p.amount);
+    if (EXPENSE_CATEGORIES.includes(p.category)) setCategory(p.category);
+    setNote(p.note);
+    setErrors({});
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -91,6 +107,22 @@ export default function TransactionForm({ initial, currency = '₹', onSaved, on
           ))}
         </div>
       </div>
+
+      {!editing && isExpense && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Quick fill:</span>
+          {QUICK_PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => applyPreset(p)}
+              className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-950 dark:hover:text-indigo-300"
+            >
+              {p.label} {currency}{p.amount}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4 lg:grid-cols-4">
         <div className="col-span-2 sm:col-span-1">
