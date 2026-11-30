@@ -1,26 +1,87 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, setCsrfToken } from '../api.js';
 import { validateAuth } from '../lib/validate.js';
 
 export default function AuthPage({ onAuthed }) {
   const [mode, setMode] = useState('login');
   const [allowSignup, setAllowSignup] = useState(true);
+  const [googleClientId, setGoogleClientId] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [recoveryPin, setRecoveryPin] = useState('');
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
+  const googleBtnRef = useRef(null);
 
   useEffect(() => {
     api
       .get('/auth/config')
       .then((c) => {
         setAllowSignup(c.allowSignup);
+        if (c.googleClientId) setGoogleClientId(c.googleClientId);
         if (!c.allowSignup && mode === 'signup') setMode('login');
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!googleClientId || mode === 'reset' || !googleBtnRef.current) return;
+
+    let cancelled = false;
+    async function handleCredential(response) {
+      if (!response?.credential) return;
+      setServerError('');
+      setBusy(true);
+      try {
+        const data = await api.post('/auth/google', { credential: response.credential });
+        setCsrfToken(data.csrfToken);
+        onAuthed(data.user);
+      } catch (err) {
+        setServerError(err.message || 'Google sign-in failed');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function renderButton() {
+      if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return;
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: handleCredential,
+      });
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'rectangular',
+        text: 'continue_with',
+        width: 320,
+      });
+    }
+
+    if (window.google?.accounts?.id) {
+      renderButton();
+    } else {
+      let script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener('load', renderButton);
+      return () => {
+        cancelled = true;
+        script.removeEventListener('load', renderButton);
+      };
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [googleClientId, mode, onAuthed]);
 
   function switchMode(next) {
     setMode(next);
@@ -84,6 +145,17 @@ export default function AuthPage({ onAuthed }) {
           <h2 className="text-lg font-semibold">
             {isSignup ? 'Create your account' : isReset ? 'Reset password' : 'Sign in'}
           </h2>
+
+          {googleClientId && !isReset && (
+            <div className="space-y-3">
+              <div ref={googleBtnRef} className="flex justify-center" />
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
+                <span className="mx-3 flex-shrink text-xs uppercase text-slate-400">or</span>
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
+              </div>
+            </div>
+          )}
 
           <div>
             <label htmlFor="email" className="label">Email</label>

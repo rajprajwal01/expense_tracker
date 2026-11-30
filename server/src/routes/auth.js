@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { OAuth2Client } from 'google-auth-library';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
@@ -76,7 +77,7 @@ function clearAuthCookie(res) {
 }
 
 router.get('/config', (req, res) => {
-  res.json({ allowSignup: config.allowSignup });
+  res.json({ allowSignup: config.allowSignup, googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || '' });
 });
 
 router.post(
@@ -117,6 +118,45 @@ router.post(
     if (!row || !ok) throw new HttpError(401, 'Invalid email or password');
 
     const user = { id: Number(row.id), email: row.email };
+    const csrfToken = issueSession(res, user);
+    res.json({ user, csrfToken });
+  }),
+);
+
+
+router.post(
+  '/google',
+  loginLimiter,
+  h(async (req, res) => {
+    const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!googleClientId) throw new HttpError(503, 'Google Sign-In is not configured');
+    const credential = typeof req.body?.credential === 'string' ? req.body.credential.trim() : '';
+    if (!credential) throw new HttpError(400, 'Missing Google credential');
+
+    let payload;
+    try {
+      const oauth = new OAuth2Client(googleClientId);
+      const ticket = await oauth.verifyIdToken({ idToken: credential, audience: googleClientId });
+      payload = ticket.getPayload();
+    } catch {
+      throw new HttpError(401, 'Invalid or expired Google sign-in token');
+    }
+
+    if (!payload?.email || !payload.email_verified) {
+      throw new HttpError(401, 'Google account email is not verified');
+    }
+
+    const email = payload.email.trim().toLowerCase();
+    let row = await queryGet('SELECT id, email FROM users WHERE email = ?', [email]);
+    let user;
+    if (row) {
+      user = { id: Number(row.id), email: row.email };
+    } else {
+      if (!config.allowSignup) throw new HttpError(403, 'Sign-ups are disabled on this server');
+      const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), config.bcryptCost);
+      user = await createUser(email, randomPasswordHash, null);
+    }
+
     const csrfToken = issueSession(res, user);
     res.json({ user, csrfToken });
   }),

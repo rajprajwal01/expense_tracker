@@ -28,10 +28,11 @@ export function createApp() {
         useDefaults: false,
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'"],
-          styleSrc: ["'self'", "'unsafe-inline'"], // Recharts sets inline style attributes
-          imgSrc: ["'self'", 'data:'],
-          connectSrc: ["'self'"],
+          scriptSrc: ["'self'", "https://accounts.google.com/gsi/client"],
+          styleSrc: ["'self'", "'unsafe-inline'", "https://accounts.google.com/gsi/style"], // Recharts sets inline style attributes
+          imgSrc: ["'self'", "data:", "https://*.googleusercontent.com"],
+          connectSrc: ["'self'", "https://accounts.google.com/gsi/"],
+          frameSrc: ["'self'", "https://accounts.google.com/gsi/"],
           fontSrc: ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
@@ -40,6 +41,7 @@ export function createApp() {
         },
       },
       crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     }),
   );
 
@@ -57,6 +59,11 @@ export function createApp() {
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
+  });
+
+  
+  app.get('/privacy', (req, res) => {
+    res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy — Ledgerly</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:680px;margin:48px auto;padding:0 20px;line-height:1.6;color:#1e293b}h1{color:#4f46e5}a{color:#4f46e5}</style></head><body><h1>Ledgerly Privacy Policy</h1><p>Ledgerly is a personal daily expense tracker. When you sign in with Google, we only access your email address to create or identify your Ledgerly account.</p><p>Your expense records, budgets, and debt logs are stored privately for your account and are never sold or shared with third parties. You can delete your account and all associated data at any time from Settings.</p><p><a href="/">← Back to Ledgerly</a></p></body></html>`);
   });
 
   app.use('/api/auth', authRoutes);
