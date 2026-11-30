@@ -115,163 +115,22 @@ function SettingsForm({ settings, onSaved }) {
   );
 }
 
-function RecoveryPinCard() {
-  const [pin, setPin] = useState('');
-  const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
-
-  async function savePin(e) {
-    e.preventDefault();
-    setMsg(null);
-    if (!/^\d{6}$/.test(pin)) {
-      setMsg({ kind: 'error', text: 'Enter exactly 6 digits.' });
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.put('/auth/recovery-pin', { recoveryPin: pin });
-      setPin('');
-      setMsg({ kind: 'ok', text: '6-digit recovery PIN saved ✓' });
-    } catch (err) {
-      setMsg({ kind: 'error', text: err.message });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={savePin} className="card space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Security Recovery PIN</h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Set or update your 6-digit PIN so you can reset your password on the login screen if you ever forget it.
-        </p>
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <input
-          type="password"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          maxLength={6}
-          placeholder="New 6-digit PIN"
-          value={pin}
-          onChange={(e) => {
-            setMsg(null);
-            setPin(e.target.value.replace(/\D/g, '').slice(0, 6));
-          }}
-          className="input tracking-widest sm:w-48"
-        />
-        <button type="submit" disabled={busy} className="btn btn-secondary w-full sm:w-auto">
-          {busy ? 'Saving…' : 'Save PIN'}
-        </button>
-      </div>
-      {msg && (
-        <p
-          role={msg.kind === 'error' ? 'alert' : 'status'}
-          className={`rounded-lg px-3 py-2 text-sm ${
-            msg.kind === 'error'
-              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-              : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-          }`}
-        >
-          {msg.text}
-        </p>
-      )}
-    </form>
-  );
-}
-
-function ChangePasswordCard() {
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e) {
-    e.preventDefault();
-    setMsg(null);
-    if (!currentPassword) {
-      setMsg({ kind: 'error', text: 'Enter your current password.' });
-      return;
-    }
-    if (newPassword.length < 10 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
-      setMsg({ kind: 'error', text: 'New password must be at least 10 characters with letters and numbers.' });
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.put('/auth/password', { currentPassword, newPassword });
-      setCurrentPassword('');
-      setNewPassword('');
-      setMsg({ kind: 'ok', text: 'Password updated ✓' });
-    } catch (err) {
-      setMsg({ kind: 'error', text: err.message });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="card space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Change password</h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Update your password while signed in.
-        </p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <input
-          type="password"
-          autoComplete="current-password"
-          placeholder="Current password"
-          value={currentPassword}
-          onChange={(e) => { setMsg(null); setCurrentPassword(e.target.value); }}
-          className="input"
-        />
-        <input
-          type="password"
-          autoComplete="new-password"
-          placeholder="New password (10+ chars)"
-          value={newPassword}
-          onChange={(e) => { setMsg(null); setNewPassword(e.target.value); }}
-          className="input"
-        />
-      </div>
-      <button type="submit" disabled={busy} className="btn btn-secondary w-full sm:w-auto">
-        {busy ? 'Updating…' : 'Update password'}
-      </button>
-      {msg && (
-        <p
-          role={msg.kind === 'error' ? 'alert' : 'status'}
-          className={`rounded-lg px-3 py-2 text-sm ${
-            msg.kind === 'error'
-              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-              : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-          }`}
-        >
-          {msg.text}
-        </p>
-      )}
-    </form>
-  );
-}
-
 function DeleteAccountCard() {
   const [open, setOpen] = useState(false);
-  const [password, setPassword] = useState('');
+  const [confirmText, setConfirmText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit(e) {
     e.preventDefault();
     setError('');
-    if (!password) {
-      setError('Enter your password to confirm.');
+    if (confirmText.trim() !== 'DELETE') {
+      setError('Type DELETE in capital letters to confirm.');
       return;
     }
     setBusy(true);
     try {
-      await api.post('/auth/delete-account', { password });
+      await api.post('/auth/delete-account', { confirm: 'DELETE' });
       window.location.reload();
     } catch (err) {
       setError(err.message);
@@ -298,11 +157,10 @@ function DeleteAccountCard() {
       ) : (
         <form onSubmit={submit} className="space-y-3">
           <input
-            type="password"
-            autoComplete="current-password"
-            placeholder="Confirm with your password"
-            value={password}
-            onChange={(e) => { setError(''); setPassword(e.target.value); }}
+            type="text"
+            placeholder="Type DELETE to confirm"
+            value={confirmText}
+            onChange={(e) => { setError(''); setConfirmText(e.target.value); }}
             className="input sm:max-w-xs"
           />
           {error && (
@@ -320,7 +178,7 @@ function DeleteAccountCard() {
             </button>
             <button
               type="button"
-              onClick={() => { setOpen(false); setPassword(''); setError(''); }}
+              onClick={() => { setOpen(false); setConfirmText(''); setError(''); }}
               className="btn btn-secondary w-full sm:w-auto"
             >
               Cancel
@@ -426,8 +284,6 @@ export default function SettingsPage({ settings, onSettingsSaved, onChanged }) {
   return (
     <div className="space-y-5 sm:space-y-6">
       <SettingsForm settings={settings} onSaved={onSettingsSaved} />
-      <RecoveryPinCard />
-      <ChangePasswordCard />
       <DataTools onChanged={onChanged} />
       <DeleteAccountCard />
     </div>
