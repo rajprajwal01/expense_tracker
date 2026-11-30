@@ -7,7 +7,15 @@ import { idParamSchema, listQuerySchema, transactionSchema } from '../lib/valida
 
 const router = Router();
 
-const serialize = (r) => ({ ...r, id: Number(r.id), amount: fromMinor(Number(r.amount)) });
+const serialize = (r) => ({
+  id: Number(r.id),
+  type: r.type,
+  amount: fromMinor(Number(r.amount)),
+  category: r.category,
+  paymentMethod: r.payment_method || 'upi',
+  date: r.date,
+  note: r.note,
+});
 
 router.get(
   '/',
@@ -28,12 +36,16 @@ router.get(
       where.push('category = ?');
       params.push(q.category);
     }
+    if (q.paymentMethod) {
+      where.push('payment_method = ?');
+      params.push(q.paymentMethod);
+    }
     const whereSql = where.join(' AND ');
 
     const [countRow, rows] = await Promise.all([
       queryGet(`SELECT COUNT(*) AS n FROM transactions WHERE ${whereSql}`, params),
       queryAll(
-        `SELECT id, type, amount, category, date, note FROM transactions
+        `SELECT id, type, amount, category, payment_method, date, note FROM transactions
          WHERE ${whereSql} ORDER BY date DESC, id DESC LIMIT ? OFFSET ?`,
         [...params, q.limit, q.offset],
       ),
@@ -48,11 +60,11 @@ router.post(
   h(async (req, res) => {
     const v = parse(transactionSchema, req.body);
     const info = await queryRun(
-      'INSERT INTO transactions (user_id, type, amount, category, date, note) VALUES (?, ?, ?, ?, ?, ?)',
-      [req.user.id, v.type, toMinor(v.amount), v.category, v.date, v.note],
+      'INSERT INTO transactions (user_id, type, amount, category, payment_method, date, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [req.user.id, v.type, toMinor(v.amount), v.category, v.paymentMethod, v.date, v.note],
     );
     const row = await queryGet(
-      'SELECT id, type, amount, category, date, note FROM transactions WHERE id = ? AND user_id = ?',
+      'SELECT id, type, amount, category, payment_method, date, note FROM transactions WHERE id = ? AND user_id = ?',
       [info.lastInsertRowid, req.user.id],
     );
     res.status(201).json(serialize(row));
@@ -65,12 +77,12 @@ router.put(
     const id = parse(idParamSchema, req.params.id);
     const v = parse(transactionSchema, req.body);
     const info = await queryRun(
-      'UPDATE transactions SET type = ?, amount = ?, category = ?, date = ?, note = ? WHERE id = ? AND user_id = ?',
-      [v.type, toMinor(v.amount), v.category, v.date, v.note, id, req.user.id],
+      'UPDATE transactions SET type = ?, amount = ?, category = ?, payment_method = ?, date = ?, note = ? WHERE id = ? AND user_id = ?',
+      [v.type, toMinor(v.amount), v.category, v.paymentMethod, v.date, v.note, id, req.user.id],
     );
     if (info.changes === 0) throw new HttpError(404, 'Transaction not found');
     const row = await queryGet(
-      'SELECT id, type, amount, category, date, note FROM transactions WHERE id = ? AND user_id = ?',
+      'SELECT id, type, amount, category, payment_method, date, note FROM transactions WHERE id = ? AND user_id = ?',
       [id, req.user.id],
     );
     res.json(serialize(row));
