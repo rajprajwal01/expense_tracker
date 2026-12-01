@@ -1,143 +1,74 @@
-# Ledgerly - secure personal daily expense tracker
+# Ledgerly — Secure Personal Daily Expense & Debt Tracker (PWA)
 
-Express + SQLite backend, React + Tailwind + Recharts frontend. Everything runs on your own machine and your data stays in one SQLite file.
+[![Live App](https://img.shields.io/badge/Live_App-Ledgerly-4f46e5?style=for-the-badge)](https://expense-tracker-qfor.onrender.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=for-the-badge)](./LICENSE)
+
+A zero-ad, mobile-first Progressive Web App (PWA) for tracking daily expenses, pocket-money allowances, savings goals, and peer-to-peer lend/borrow splits. Built with **React + Tailwind CSS + Recharts** on the frontend, **Express + Node.js** on the backend, **Turso (LibSQL)** for edge SQLite storage, and **1-tap Google OAuth 2.0** for passwordless authentication.
+
+---
+
+## Screenshots
+
+| Sign In (Google OAuth) | Dashboard & Budgets | Lend / Borrow Tracker |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/login.png" width="240" alt="Ledgerly Google Sign-In" /> | <img src="docs/screenshots/dashboard.png" width="240" alt="Ledgerly Dashboard" /> | <img src="docs/screenshots/debts.png" width="240" alt="Ledgerly Lend and Borrow" /> |
+
+---
 
 ## Features
 
-- Log expenses (amount, category, date, note) and extra income; edit/delete; filter and search.
-- Today's spend vs. daily budget, and a monthly card showing Received / Spent / Saved.
-- Daily allowance: set what you get each day (e.g. from a parent) and it counts automatically; log anything extra as "Money received".
-- Monthly savings goal with a progress bar, a projected month-end savings figure, and a "budget used" bar with an even-pace marker.
-- Status widget: **On track**, **Spending above pace**, or **Over budget**.
-- Charts: cumulative month trend vs. budget pace, last 7 days vs. daily budget, category breakdown.
-- CSV export (backup) and CSV import (restore; duplicates are skipped).
-- Login/signup with bcrypt, httpOnly session cookie, CSRF protection, rate limiting, validation on both sides.
+* **1-Tap Passwordless Authentication:** Sign in with Google (`google-auth-library` server-side ID token verification) with zero password friction and a privacy-first account deletion flow (`DELETE` confirmation).
+* **Daily Allowance & Smart Budgeting:** Set a fixed daily allowance (auto-counted each day), optional monthly income, and a monthly savings goal—Ledgerly calculates your exact monthly and daily spending budget automatically.
+* **Expense & Income Tracking (UPI vs. Cash):** Log expenses with quick-fill presets, payment method badges (**UPI** or **Cash**), category tags, and notes.
+* **Dedicated Transaction History:** Search by note, category, or payment method, and filter by type, category, or UPI/Cash with inline edit/delete support.
+* **Lend / Borrow Debt Ledger:** Track money lent to or borrowed from friends, record partial repayments, and monitor remaining balances per person.
+* **Visual Analytics:** Cumulative monthly spending trend vs. budget pace, 7-day daily spend bar chart, and category breakdown via Recharts.
+* **Installable Mobile PWA & Theme Support:** Add to Home Screen on Android/iOS for a full-screen native app experience with Light & Dark modes.
+* **CSV Backup & Restore:** Export all transactions to CSV (with spreadsheet formula-injection protection) or import existing CSV backups with automatic duplicate skipping.
 
-## Project structure
+---
 
-```
+## Tech Stack
+
+* **Frontend:** React, Vite, Tailwind CSS, Recharts, PWA Web Manifest
+* **Backend:** Node.js (v22+), Express, Zod validation, `google-auth-library`, Helmet, `express-rate-limit`
+* **Database:** Turso (`@libsql/client` — edge SQLite in production, local SQLite file or `:memory:` for local dev/testing)
+* **Hosting & Auth:** Render Web Service + Google Cloud OAuth 2.0
+
+---
+
+## Project Structure
+
+```text
 expense-tracker/
-├── package.json            root scripts (setup, dev, build, start, test)
+├── package.json              # Root scripts (setup, dev, build, start, test)
 ├── scripts/
-│   ├── setup-env.mjs       creates server/.env with a random JWT secret
-│   └── dev.mjs             runs API + Vite dev server together
+│   ├── setup-env.mjs         # Generates server/.env with a random JWT_SECRET
+│   └── dev.mjs               # Runs Express API + Vite dev server concurrently
 ├── server/
 │   ├── .env.example
 │   ├── package.json
-│   ├── src/
-│   │   ├── index.js        starts the HTTP server
-│   │   ├── app.js          Express app: headers, CSP, parsers, rate limits, routes, error handler
-│   │   ├── config.js       environment config (refuses to start without a strong JWT_SECRET)
-│   │   ├── db.js           SQLite connection + schema
-│   │   ├── middleware/
-│   │   │   ├── auth.js     JWT cookie verification (requireAuth)
-│   │   │   └── security.js Origin check + CSRF token check
-│   │   ├── routes/
-│   │   │   ├── auth.js         signup / login / me / logout
-│   │   │   ├── transactions.js CRUD
-│   │   │   ├── settings.js     income, savings goal, currency
-│   │   │   ├── summary.js      dashboard numbers
-│   │   │   └── csv.js          export / import
-│   │   └── lib/            validation (zod), dates, money, summary math, helpers
-│   └── test/api.test.js    end-to-end API + security tests
+│   └── src/
+│       ├── index.js          # HTTP server entrypoint
+│       ├── app.js            # Express app: Helmet CSP, parsers, rate limits, routes, /privacy
+│       ├── config.js         # Env validation (refuses to boot without a strong JWT_SECRET)
+│       ├── db.js             # Turso / LibSQL connection + schema initialization
+│       ├── middleware/
+│       │   ├── auth.js       # JWT cookie verification (requireAuth)
+│       │   └── security.js   # Origin enforcement + constant-time CSRF token validation
+│       ├── routes/
+│       │   ├── auth.js       # /config, /google OAuth, /me, /logout, /delete-account
+│       │   ├── transactions.js # Transaction CRUD & filtering
+│       │   ├── debts.js      # Lend/borrow debts & partial repayments
+│       │   ├── settings.js   # Income, daily allowance, savings goal, currency
+│       │   ├── summary.js    # Dashboard metrics, pace math & chart aggregates
+│       │   └── csv.js        # CSV export & validated bulk import
+│       └── lib/              # Zod schemas, date/money helpers, summary math
+│   └── test/api.test.js      # End-to-end API & security integration tests
 └── client/
-    ├── package.json, vite.config.js, tailwind.config.js, postcss.config.js, index.html
+    ├── public/               # PWA manifest & app icons
     └── src/
         ├── main.jsx, App.jsx, api.js, index.css
-        ├── lib/            format.js, validate.js
-        └── components/     AuthPage, Dashboard, Charts, TransactionForm,
-                            TransactionsPage, SettingsPage
-```
-
-## Setup (needs Node.js 18.18 or newer)
-
-```bash
-cd expense-tracker
-npm run setup      # installs server + client dependencies, creates server/.env with a random JWT_SECRET
-npm run dev        # API on :4000, web app on :5173
-```
-
-Open **http://localhost:5173**, create your account, then open **Settings** and enter your monthly income and savings goal.
-
-Without the helper scripts:
-
-```bash
-cd server && npm install && cp .env.example .env     # then put a real secret in .env
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"   # use this as JWT_SECRET
-cd ../client && npm install
-# terminal 1: cd server && npm run dev        terminal 2: cd client && npm run dev
-```
-
-`better-sqlite3` ships prebuilt binaries for current Node LTS versions. If its install fails, you need a C++ toolchain (Windows: "Desktop development with C++" build tools; macOS: `xcode-select --install`; Linux: `build-essential python3`).
-
-### Run it as a single production-style server
-
-```bash
-npm run build      # builds the React app into client/dist
-npm start          # serves API + app on http://127.0.0.1:4000
-```
-
-### Environment variables (`server/.env`)
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `JWT_SECRET` | required | Signs login tokens. 32+ random characters. |
-| `PORT` / `HOST` | 4000 / 127.0.0.1 | Bind address. Keep `127.0.0.1` unless you know you need more. |
-| `DB_PATH` | `server/data/expenses.db` | SQLite file location. |
-| `ALLOW_SIGNUP` | `true` | **Set to `false` after you create your account.** |
-| `COOKIE_SECURE` | `false` | Set `true` when served over HTTPS. |
-| `BCRYPT_COST` | 12 | bcrypt work factor (10-15). |
-| `TRUST_PROXY` | off | Number of reverse-proxy hops, if any. |
-| `ALLOWED_ORIGINS` | none | Extra allowed origins if frontend and API are on different origins. |
-| `AUTH_RATE_MAX` | 10 | Failed logins per 15 min per IP. |
-
-### Tests
-
-```bash
-npm test
-```
-
-Starts the real app with an in-memory database and checks authentication, CSRF, validation, SQL-injection and XSS strings, per-user data isolation, the budget/savings maths, and CSV round-trips.
-
-## How the numbers work
-
-- **Received so far** = monthly income (optional) + daily allowance × days elapsed + any "Money received" you logged that month. **Expected income** is the same with the allowance counted for the whole month, and is what the budget uses.
-- **Spending budget** = expected income - savings goal. **Daily budget** = budget / days in the month.
-- **Saved so far** = received so far - spent this month. The goal bar shows this against your goal. **Projected savings** assumes the rest of the month continues at your average daily spend so far.
-- **Status**: *Over budget* when spent > budget. *Spending above pace* when you are under budget but ahead of an even spend through the month. Otherwise *On track*.
-
-## Security design
-
-| Threat | Defence |
-|---|---|
-| Password theft | bcrypt (cost 12), per-hash salt, 10-72 char password with letters + numbers, hash never leaves the server, identical error + dummy hash comparison for unknown emails |
-| Session theft / XSS | JWT (HS256 only, algorithm pinned) in an `httpOnly`, `SameSite=Strict` cookie, so JavaScript cannot read it; React escapes all rendered text, no `dangerouslySetInnerHTML`; strict CSP (`script-src 'self'`), `nosniff`, `frame-ancestors 'none'` |
-| CSRF | `SameSite=Strict` cookie + per-session random token inside the signed JWT that must be echoed in an `X-CSRF-Token` header (compared in constant time) + `Origin` header check on all writes |
-| SQL injection | Only prepared statements with bound parameters; dynamic filters are built from fixed fragments |
-| Data leakage between accounts | Every query is scoped by `user_id`; foreign ids return 404 |
-| Brute force / abuse | Rate limits on login, signup and the whole API; `ALLOW_SIGNUP=false` closes registration |
-| Bad input | zod schemas on the server (unknown fields rejected, amounts max 2 decimals, dates validated, categories allow-listed, notes length-limited and control characters stripped), mirrored validation in the browser |
-| Malicious CSV | Export prefixes `= + - @` cells with `'` (spreadsheet formula injection); import is size/row limited, fully validated and all-or-nothing |
-| Information leaks | Generic 500 messages (no stack traces), `x-powered-by` removed, `Cache-Control: no-store` on all API responses, server binds to localhost by default |
-| Float rounding | Money is stored as integer paise/cents |
-
-Notes and limits:
-
-- Logout clears the cookie, but the JWT itself is stateless and stays valid until it expires (7 days). If a device is lost, rotate `JWT_SECRET` (this logs everyone out).
-- If you ever expose this beyond your own computer, put it behind HTTPS (Caddy/nginx), set `COOKIE_SECURE=true`, `TRUST_PROXY`, and `ALLOW_SIGNUP=false`.
-- Back up `server/data/expenses.db` or use **Settings → Export CSV** regularly.
-
-## API (all under `/api`, JSON; writes need the `X-CSRF-Token` header)
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/auth/config` | `{ allowSignup }` |
-| POST | `/auth/signup`, `/auth/login` | `{ email, password }` → `{ user, csrfToken }` |
-| GET | `/auth/me` | current user + CSRF token |
-| POST | `/auth/logout` | |
-| GET | `/transactions` | `?month=YYYY-MM&type=&category=&limit=&offset=` |
-| POST / PUT / DELETE | `/transactions[/:id]` | `{ type, amount, category, date, note }` |
-| GET / PUT | `/settings` | `{ monthlyIncome, dailyAllowance, monthlySavingsGoal, startingSavings, currency }` |
-| GET | `/summary?month=YYYY-MM` | everything the dashboard shows |
-| GET | `/export` | CSV download |
-| POST | `/import` | `{ csv: "<file text>" }` |
+        ├── lib/              # Formatting & client-side validation
+        └── components/       # AuthPage, Dashboard, Charts, TransactionForm,
+                              # TransactionsPage, DebtsPage, SettingsPage
