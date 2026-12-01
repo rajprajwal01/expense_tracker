@@ -60,8 +60,8 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <section className="card">
-        <h2 className="mb-3 text-lg font-semibold sm:mb-4">{editing ? 'Edit transaction' : 'Add a transaction'}</h2>
+      {editing && (<section className="card">
+        <h2 className="mb-3 text-lg font-semibold sm:mb-4">Edit transaction</h2>
         <TransactionForm
           key={editing?.id ?? 'new'}
           initial={editing}
@@ -72,14 +72,14 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
             onChanged();
           }}
         />
-      </section>
+      </section>)}
 
       <section className="card">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">{monthLabel(month)}</h2>
+            <h2 className="text-lg font-semibold">Transaction History</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              {total} transaction{total === 1 ? '' : 's'}
+              {monthLabel(month)} · {total} transaction{total === 1 ? '' : 's'}
               {total > items.length && ` (showing the latest ${items.length})`}
             </p>
           </div>
