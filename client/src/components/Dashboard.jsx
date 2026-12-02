@@ -128,42 +128,6 @@ function QuickLogBar({ currency, onSaved }) {
   );
 }
 
-function SafeToSpendBanner({ data }) {
-  if (data.relation !== 'current' || !data.budget || data.budget <= 0) return null;
-  const daysLeft = Math.max(1, data.daysInMonth - data.daysElapsed + 1);
-  const remaining = data.remainingBudget ?? 0;
-  const safePerDay = Math.max(0, remaining / daysLeft);
-  const over = remaining <= 0;
-
-  return (
-    <div
-      className={`rounded-2xl p-4 ring-1 ${
-        over
-          ? 'bg-rose-50 text-rose-900 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-200 dark:ring-rose-900/60'
-          : 'bg-emerald-50 text-emerald-950 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-100 dark:ring-emerald-900/60'
-      }`}
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider opacity-80">
-          Safe to spend today
-        </p>
-        <span className="text-xs opacity-75">
-          {daysLeft} day{daysLeft === 1 ? '' : 's'} left in month
-        </span>
-      </div>
-      <p className="mt-1 text-2xl font-extrabold tracking-tight">
-        {money(safePerDay, data.currency)}
-        <span className="ml-1 text-sm font-normal opacity-75">/ day</span>
-      </p>
-      <p className="mt-1 text-xs opacity-80">
-        {over
-          ? `You've used your ${money(data.budget, data.currency)} monthly budget. Every rupee saved now helps recover.`
-          : `${money(remaining, data.currency)} remaining of your ${money(data.budget, data.currency)} budget — adjusts automatically as you spend.`}
-      </p>
-    </div>
-  );
-}
-
 export default function Dashboard({ month, refreshKey, currency, onChanged, onOpenSettings }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -204,8 +168,6 @@ export default function Dashboard({ month, refreshKey, currency, onChanged, onOp
           )}
 
           <div className="space-y-4">
-            <SafeToSpendBanner data={data} />
-
             {/* Total Cash in Hand Card */}
             <div className="card bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md">
               <p className="text-xs font-medium uppercase tracking-wider text-indigo-100">Total Cash in Hand (Wallet Balance)</p>
