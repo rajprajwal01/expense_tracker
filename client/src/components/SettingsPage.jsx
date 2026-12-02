@@ -286,7 +286,7 @@ export default function SettingsPage({ settings, onSettingsSaved, onChanged }) {
       <SettingsForm settings={settings} onSaved={onSettingsSaved} />
       <DataTools onChanged={onChanged} />
       <DeleteAccountCard />
-      <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">Made for you ♥️</p>
+      <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">Private by design. Zero ads.</p>
     </div>
   );
 }
