@@ -124,7 +124,7 @@ export default function AuthPage({ onAuthed }) {
             </a>.
           </p>
         </div>
-        <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">Built by <a href="https://github.com/rajprajwal01" target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">Prajwal Raj</a></p>
+        <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">Made for you ♥️</p>
       </div>
     </div>
   );
