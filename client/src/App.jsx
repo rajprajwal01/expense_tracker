@@ -108,7 +108,7 @@ export default function App() {
   }
 
   const currency = settings?.currency ?? '₹';
-  const showMonthPicker = tab === 'dashboard' || tab === 'transactions';
+  const showMonthPicker = tab === 'transactions';
 
   return (
     <div className="min-h-dvh">
@@ -168,7 +168,7 @@ export default function App() {
         <Suspense fallback={<p className="p-8 text-center text-sm text-slate-500">Loading…</p>}>
           {tab === 'dashboard' && (
             <Dashboard
-              month={month}
+              month={currentMonth()}
               refreshKey={refreshKey}
               currency={currency}
               onChanged={changed}
