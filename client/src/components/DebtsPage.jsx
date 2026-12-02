@@ -211,7 +211,7 @@ export default function DebtsPage({ currency = '₹' }) {
     const waPhone = formatWaPhone(num);
     const amtText = money(d.remainingAmount, currency);
     const notePart = d.note ? ` (${d.note})` : "";
-    const text = `Hey ${d.person}, friendly reminder for ${amtText}${notePart} — tracked on Ledgerly: https://expense-tracker-qfor.onrender.com`;
+    const text = `Hey ${d.person}, friendly reminder for ${amtText}${notePart}. Let me know when you send it!`;
     window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   }
 
