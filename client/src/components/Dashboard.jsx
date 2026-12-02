@@ -1,178 +1,165 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { clamp, money, monthLabel } from '../lib/format.js';
+import { EXPENSE_CATEGORIES, clamp, money, monthLabel, todayISO } from '../lib/format.js';
 import { CategoryChart, MonthTrendChart, WeekChart } from './Charts.jsx';
 import TransactionForm from './TransactionForm.jsx';
 
-const STATUS_STYLES = {
-  on_track: { box: 'bg-emerald-50 ring-emerald-200 text-emerald-900', dot: 'bg-emerald-500', title: 'On track' },
-  above_pace: { box: 'bg-amber-50 ring-amber-200 text-amber-900', dot: 'bg-amber-500', title: 'Spending above pace' },
-  over_budget: { box: 'bg-rose-50 ring-rose-200 text-rose-900', dot: 'bg-rose-500', title: 'Over budget' },
-};
+const CATEGORY_RULES = [
+  { category: 'Food', re: /\b(swiggy|zomato|chai|tea|coffee|lunch|dinner|breakfast|snacks?|food|mess|canteen|pizza|burger|biryani|maggi|juice|cafe|blinkit|zepto|instamart|grocery|groceries|milk|eggs?|oats|water)\b/i },
+  { category: 'Transport', re: /\b(auto|uber|ola|rapido|metro|bus|ksrtc|bmtc|petrol|fuel|diesel|cab|train|ticket|flight|parking|toll|bike)\b/i },
+  { category: 'Shopping', re: /\b(amazon|flipkart|myntra|ajio|meesho|clothes|shirt|shoes|slippers|shopping|mall|watch|bag)\b/i },
+  { category: 'Bills', re: /\b(rent|pg|wifi|internet|recharge|jio|airtel|vi|electricity|bill|gas|mobile|subscription|spotify|netflix|youtube)\b/i },
+  { category: 'Health', re: /\b(gym|protein|medicine|pharmacy|doctor|hospital|medical|clinic|health|creatine)\b/i },
+  { category: 'Entertainment', re: /\b(movie|cinema|bookmyshow|pvr|inox|game|gaming|outing|party|concert|bowling|turf)\b/i },
+  { category: 'Education', re: /\b(book|books|xerox|print|printing|notes|course|exam|fee|fees|pen|stationery|college|lab)\b/i },
+];
 
-function statusMessage(d) {
-  const c = d.currency;
-  const m = (n) => money(n, c);
-  if (d.status === 'over_budget') {
-    const shortBy = d.goal - d.savedSoFar;
-    return d.goal > 0 && shortBy > 0
-      ? `You've spent ${m(d.spent)}, which is ${m(d.spent - d.budget)} over your ${m(d.budget)} budget. The ${m(d.goal)} savings goal is ${m(shortBy)} short.`
-      : `You've spent ${m(d.spent)} against a ${m(d.budget)} budget.`;
-  }
-  if (d.status === 'above_pace') {
-    return `${m(d.spent)} spent vs ${m(d.paceAllowance)} planned by day ${d.daysElapsed}. You still have ${m(d.remainingBudget)} of your ${m(d.budget)} budget, so ease off a little.`;
-  }
-  if (d.relation === 'current') {
-    return `${m(d.spent)} spent of ${m(d.budget)}. ${m(d.remainingBudget)} left, and you're within the plan for day ${d.daysElapsed}.`;
-  }
-  return `${m(d.spent)} spent of ${m(d.budget)} budget.`;
-}
+function parseQuickLog(raw) {
+  const text = raw.trim();
+  if (!text) return null;
+  const match = text.match(/(?:^|\s)(?:₹|\$|rs\.?\s*)?(\d+(?:\.\d{1,2})?)(?:\s|$)/i);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
 
-function StatusBanner({ data }) {
-  const s = STATUS_STYLES[data.status];
-  return (
-    <div className={`flex items-start gap-3 rounded-2xl p-3.5 ring-1 sm:p-4 ${s.box}`} role="status">
-      <span className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${s.dot}`} />
-      <div>
-        <p className="font-semibold">{s.title}</p>
-        <p className="text-sm opacity-90">{statusMessage(data)}</p>
-      </div>
-    </div>
-  );
-}
+  const note = text.replace(match[0], ' ').replace(/\s+/g, ' ').trim();
+  const isCash = /\bcash\b/i.test(text);
+  const paymentMethod = isCash ? 'cash' : 'upi';
 
-function StatCard({ label, value, sub, children, className = '' }) {
-  return (
-    <div className={`card min-w-0 ${className}`}>
-      <p className="text-xs text-slate-500 sm:text-sm">{label}</p>
-      <p className="mt-1 break-words text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
-      {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
-      {children}
-    </div>
-  );
-}
-
-// Received / spent / saved for the selected month, in one place.
-function MonthMoneyCard({ data, month }) {
-  const c = data.currency;
-  const saved = data.savedSoFar;
-  const { dailyAllowance, allowanceSoFar, baseline, extra } = data.income;
-
-  const parts = [];
-  if (dailyAllowance > 0) {
-    parts.push(`${money(dailyAllowance, c)}/day × ${data.daysElapsed} day${data.daysElapsed === 1 ? '' : 's'} = ${money(allowanceSoFar, c)}`);
-  }
-  if (baseline > 0) parts.push(`${money(baseline, c)} monthly`);
-  if (extra > 0) parts.push(`${money(extra, c)} logged`);
-
-  const Row = ({ label, value, tone = 'text-slate-900', big = false }) => (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="text-sm text-slate-500">{label}</span>
-      <span className={`${big ? 'text-xl sm:text-2xl' : 'text-base'} font-bold tracking-tight ${tone}`}>{value}</span>
-    </div>
-  );
-
-  return (
-    <div className="card min-w-0">
-      <p className="mb-3 text-xs text-slate-500 sm:text-sm">{monthLabel(month)}</p>
-      <div className="space-y-2">
-        <Row label="Received" value={money(data.received, c)} tone="text-emerald-600" />
-        <Row label="Spent" value={money(data.spent, c)} />
-        <div className="border-t border-slate-100 pt-2">
-          <Row label="Saved" value={money(saved, c)} tone={saved >= 0 ? 'text-indigo-600' : 'text-rose-600'} big />
-        </div>
-      </div>
-      <p className="mt-3 text-xs text-slate-500">
-        {parts.length ? `Received = ${parts.join(' + ')}. ` : 'Add a daily allowance in Settings, or log money received. '}
-        {data.budget > 0 && `${money(data.remainingBudget, c)} left of your ${money(data.budget, c)} budget.`}
-      </p>
-    </div>
-  );
-}
-
-function ProgressBar({ percent, color, tick }) {
-  return (
-    <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-100">
-      <div
-        className={`h-full rounded-full transition-all ${color}`}
-        style={{ width: `${clamp(percent, 0, 100)}%` }}
-        role="progressbar"
-        aria-valuenow={Math.round(clamp(percent, 0, 100))}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      />
-      {tick != null && (
-        <div className="absolute top-0 h-full w-0.5 bg-slate-700/60" style={{ left: `${clamp(tick, 0, 100)}%` }} />
-      )}
-    </div>
-  );
-}
-
-function GoalCard({ data, onOpenSettings }) {
-  const c = data.currency;
-  if (data.goal <= 0) {
-    return (
-      <div className="card">
-        <h3 className="font-semibold">Monthly savings goal</h3>
-        <p className="mt-2 text-sm text-slate-600">
-          Set a monthly savings goal to see how close you are to hitting it.
-        </p>
-        <button onClick={onOpenSettings} className="btn btn-primary mt-3">Set a goal</button>
-      </div>
-    );
+  let category = EXPENSE_CATEGORIES.includes('Other') ? 'Other' : EXPENSE_CATEGORIES[0];
+  for (const rule of CATEGORY_RULES) {
+    if (rule.re.test(text) && EXPENSE_CATEGORIES.includes(rule.category)) {
+      category = rule.category;
+      break;
+    }
   }
 
-  const goalPct = (data.savedSoFar / data.goal) * 100;
-  const barColor =
-    data.status === 'over_budget' ? 'bg-rose-500' : data.goalOnTrack ? 'bg-emerald-500' : 'bg-amber-500';
-  const pacePct = (data.daysElapsed / data.daysInMonth) * 100;
-  const usedPct = data.budget > 0 ? (data.spent / data.budget) * 100 : data.spent > 0 ? 100 : 0;
+  return {
+    amount,
+    category,
+    paymentMethod,
+    note: note || category,
+  };
+}
+
+function QuickLogBar({ currency, onSaved }) {
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  const parsed = parseQuickLog(input);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!parsed || busy) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      await api.post('/transactions', {
+        type: 'expense',
+        amount: parsed.amount,
+        category: parsed.category,
+        paymentMethod: parsed.paymentMethod,
+        date: todayISO(),
+        note: parsed.note,
+      });
+      setInput('');
+      setStatus({ kind: 'ok', text: `Logged ${money(parsed.amount, currency)} under ${parsed.category} ✓` });
+      onSaved?.();
+    } catch (err) {
+      setStatus({ kind: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <div className="card space-y-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-semibold">Monthly savings goal</h3>
-        <span className="text-sm text-slate-500">Goal: {money(data.goal, c)}</span>
+    <form onSubmit={submit} className="card space-y-2.5 border border-indigo-100 dark:border-indigo-900/50">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor="quick-log" className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          ⚡ Smart Quick-Log
+        </label>
+        <span className="text-[11px] text-slate-400 dark:text-slate-500">Type &amp; hit Enter</span>
       </div>
-
-      <div>
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-          <span className="font-medium">
-            {money(Math.max(data.savedSoFar, 0), c)} <span className="font-normal text-slate-500">saved so far</span>
-          </span>
-          <span className="text-slate-500">{Math.round(clamp(goalPct, 0, 999))}% of goal</span>
-        </div>
-        <ProgressBar percent={goalPct} color={barColor} />
-        <p className="mt-2 text-xs text-slate-500">
-          Received {money(data.received, c)} minus spending {money(data.spent, c)}.
-          {data.relation === 'current' && (
-            <>
-              {' '}At this pace you'd finish the month with{' '}
-              <strong className={data.goalOnTrack ? 'text-emerald-700' : 'text-rose-700'}>
-                {money(data.projectedSavings, c)}
-              </strong>{' '}
-              saved ({data.goalOnTrack ? 'goal on track' : 'goal at risk'}).
-            </>
-          )}
-        </p>
-      </div>
-
-      <div>
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-          <span className="font-medium">
-            Budget used <span className="font-normal text-slate-500">({money(data.spent, c)} of {money(data.budget, c)})</span>
-          </span>
-          <span className="text-slate-500">{Math.round(usedPct)}%</span>
-        </div>
-        <ProgressBar
-          percent={usedPct}
-          color={usedPct > 100 ? 'bg-rose-500' : data.status === 'above_pace' ? 'bg-amber-500' : 'bg-indigo-500'}
-          tick={data.relation === 'current' ? pacePct : null}
+      <div className="flex gap-2">
+        <input
+          id="quick-log"
+          type="text"
+          autoComplete="off"
+          placeholder='e.g. "Swiggy 349" or "Auto 50 cash"'
+          value={input}
+          onChange={(e) => {
+            setStatus(null);
+            setInput(e.target.value);
+          }}
+          className="input flex-1"
         />
-        {data.relation === 'current' && (
-          <p className="mt-2 text-xs text-slate-500">The dark tick shows where you'd be if you spent evenly through the month.</p>
-        )}
+        <button
+          type="submit"
+          disabled={!parsed || busy}
+          className="btn btn-primary shrink-0 px-4 disabled:opacity-40"
+        >
+          {busy ? '…' : 'Log'}
+        </button>
       </div>
+      {parsed && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+          <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+            {parsed.category}
+          </span>
+          <span className="font-semibold">{money(parsed.amount, currency)}</span>
+          <span className="text-slate-400">·</span>
+          <span className="uppercase">{parsed.paymentMethod}</span>
+          <span className="text-slate-400">·</span>
+          <span className="truncate text-slate-500 dark:text-slate-400">{parsed.note}</span>
+        </div>
+      )}
+      {status && (
+        <p
+          role={status.kind === 'error' ? 'alert' : 'status'}
+          className={`text-xs font-medium ${
+            status.kind === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+          }`}
+        >
+          {status.text}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function SafeToSpendBanner({ data }) {
+  if (data.relation !== 'current' || !data.budget || data.budget <= 0) return null;
+  const daysLeft = Math.max(1, data.daysInMonth - data.daysElapsed + 1);
+  const remaining = data.remainingBudget ?? 0;
+  const safePerDay = Math.max(0, remaining / daysLeft);
+  const over = remaining <= 0;
+
+  return (
+    <div
+      className={`rounded-2xl p-4 ring-1 ${
+        over
+          ? 'bg-rose-50 text-rose-900 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-200 dark:ring-rose-900/60'
+          : 'bg-emerald-50 text-emerald-950 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-100 dark:ring-emerald-900/60'
+      }`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wider opacity-80">
+          Safe to spend today
+        </p>
+        <span className="text-xs opacity-75">
+          {daysLeft} day{daysLeft === 1 ? '' : 's'} left in month
+        </span>
+      </div>
+      <p className="mt-1 text-2xl font-extrabold tracking-tight">
+        {money(safePerDay, data.currency)}
+        <span className="ml-1 text-sm font-normal opacity-75">/ day</span>
+      </p>
+      <p className="mt-1 text-xs opacity-80">
+        {over
+          ? `You've used your ${money(data.budget, data.currency)} monthly budget. Every rupee saved now helps recover.`
+          : `${money(remaining, data.currency)} remaining of your ${money(data.budget, data.currency)} budget — adjusts automatically as you spend.`}
+      </p>
     </div>
   );
 }
@@ -195,6 +182,8 @@ export default function Dashboard({ month, refreshKey, currency, onChanged, onOp
 
   return (
     <div className="space-y-5 sm:space-y-6">
+      <QuickLogBar currency={currency} onSaved={onChanged} />
+
       <section className="card">
         <h2 className="mb-3 text-lg font-semibold sm:mb-4">Log a transaction</h2>
         <TransactionForm currency={currency} onSaved={onChanged} />
@@ -215,47 +204,49 @@ export default function Dashboard({ month, refreshKey, currency, onChanged, onOp
           )}
 
           <div className="space-y-4">
-        {/* Total Cash in Hand Card */}
-        <div className="card bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md">
-          <p className="text-xs font-medium uppercase tracking-wider text-indigo-100">Total Cash in Hand (Wallet Balance)</p>
-          <h2 className="mt-1 text-3xl font-extrabold tracking-tight">
-            {money(data.walletBalance ?? (data.income?.extra ?? 0) - data.spent, data.currency)}
-          </h2>
-          <p className="mt-1 text-xs text-indigo-200">
-            Net cash remaining from all money received minus all expenses.
-          </p>
-        </div>
+            <SafeToSpendBanner data={data} />
 
-        {/* 3 Daily Tracking Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          {/* Received Today */}
-          <div className="card border border-emerald-100 bg-white">
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Money Received Today</span>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-emerald-600">
-              {money(data.todayReceived ?? 0, data.currency)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">From dad / transfers today</p>
-          </div>
+            {/* Total Cash in Hand Card */}
+            <div className="card bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md">
+              <p className="text-xs font-medium uppercase tracking-wider text-indigo-100">Total Cash in Hand (Wallet Balance)</p>
+              <h2 className="mt-1 text-3xl font-extrabold tracking-tight">
+                {money(data.walletBalance ?? (data.income?.extra ?? 0) - data.spent, data.currency)}
+              </h2>
+              <p className="mt-1 text-xs text-indigo-200">
+                Net cash remaining from all money received minus all expenses.
+              </p>
+            </div>
 
-          {/* Spent Today */}
-          <div className="card border border-rose-100 bg-white">
-            <span className="text-xs font-semibold uppercase tracking-wider text-rose-600">Money Spent Today</span>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-rose-600">
-              {money(data.todaySpent ?? 0, data.currency)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">Total daily expenses</p>
-          </div>
+            {/* 3 Daily Tracking Cards */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+              {/* Received Today */}
+              <div className="card border border-emerald-100 bg-white">
+                <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Money Received Today</span>
+                <p className="mt-1 text-2xl font-bold tracking-tight text-emerald-600">
+                  {money(data.todayReceived ?? 0, data.currency)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">From dad / transfers today</p>
+              </div>
 
-          {/* Saved Today */}
-          <div className="card border border-indigo-100 bg-white">
-            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Money Saved Today</span>
-            <p className={`mt-1 text-2xl font-bold tracking-tight ${(data.todaySaved ?? ((data.todayReceived ?? 0) - (data.todaySpent ?? 0))) >= 0 ? "text-indigo-600" : "text-rose-600"}`}>
-              {money(data.todaySaved ?? ((data.todayReceived ?? 0) - (data.todaySpent ?? 0)), data.currency)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">Leftover from today</p>
+              {/* Spent Today */}
+              <div className="card border border-rose-100 bg-white">
+                <span className="text-xs font-semibold uppercase tracking-wider text-rose-600">Money Spent Today</span>
+                <p className="mt-1 text-2xl font-bold tracking-tight text-rose-600">
+                  {money(data.todaySpent ?? 0, data.currency)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">Total daily expenses</p>
+              </div>
+
+              {/* Saved Today */}
+              <div className="card border border-indigo-100 bg-white">
+                <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Money Saved Today</span>
+                <p className={`mt-1 text-2xl font-bold tracking-tight ${(data.todaySaved ?? ((data.todayReceived ?? 0) - (data.todaySpent ?? 0))) >= 0 ? 'text-indigo-600' : 'text-rose-600'}`}>
+                  {money(data.todaySaved ?? ((data.todayReceived ?? 0) - (data.todaySpent ?? 0)), data.currency)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">Leftover from today</p>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
           <div className="grid gap-5 sm:gap-6 lg:grid-cols-2">
             <MonthTrendChart series={data.dailySeries} currency={data.currency} />
