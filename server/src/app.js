@@ -49,7 +49,8 @@ export function createApp() {
   app.use(originCheck);
 
   // The import route accepts a larger body; it must be registered before the global small limit.
-  app.use('/api/import', express.json({ limit: '2.5mb' }));
+  app.get("/api/health", (_req, res) => res.status(200).json({ ok: true }));
+app.use("/api/import', express.json({ limit: '2.5mb' }));
   app.use(express.json({ limit: '50kb' }));
 
   app.use(
