@@ -218,15 +218,6 @@ export default function Dashboard({ month, refreshKey, currency, onChanged, onOp
 
       {data && (
         <>
-          {data.setupNeeded && (
-            <div className="flex flex-col gap-3 rounded-2xl bg-indigo-50 p-4 text-indigo-900 ring-1 ring-indigo-200 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm">
-                <strong>Finish setup:</strong> add your daily allowance (or monthly income) and savings goal so budgets and progress can be calculated.
-              </p>
-              <button onClick={onOpenSettings} className="btn btn-primary w-full sm:w-auto">Open settings</button>
-            </div>
-          )}
-
           <div className="space-y-4">
             {/* Total Cash in Hand Card */}
             <div className="card bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-md">
@@ -276,6 +267,14 @@ export default function Dashboard({ month, refreshKey, currency, onChanged, onOp
           </div>
           <CategoryCapsCard categories={data.categories} caps={caps} currency={data.currency} />
           <CategoryChart categories={data.categories} currency={data.currency} />
+          {data.setupNeeded && (
+            <div className="flex flex-col gap-3 rounded-2xl bg-indigo-50 p-4 text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-200 dark:ring-indigo-900/60 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm">
+                <strong>Finish setup:</strong> add your daily allowance (or monthly income) and savings goal so budgets and progress can be calculated.
+              </p>
+              <button onClick={onOpenSettings} className="btn btn-primary w-full sm:w-auto">Open settings</button>
+            </div>
+          )}
         </>
       )}
     </div>
