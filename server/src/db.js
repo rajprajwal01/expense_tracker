@@ -89,6 +89,9 @@ export function initDb() {
       if (!settingsCols.rows.some((c) => c.name === 'theme')) {
         await client.execute("ALTER TABLE settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'light'");
       }
+      if (!settingsCols.rows.some((c) => c.name === 'category_caps')) {
+        await client.execute("ALTER TABLE settings ADD COLUMN category_caps TEXT NOT NULL DEFAULT '{}'");
+      }
 
       const txCols = await client.execute('PRAGMA table_info(transactions)');
       if (!txCols.rows.some((c) => c.name === 'payment_method')) {

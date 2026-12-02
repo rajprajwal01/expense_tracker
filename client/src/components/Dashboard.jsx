@@ -128,16 +128,76 @@ function QuickLogBar({ currency, onSaved }) {
   );
 }
 
+
+function CategoryCapsCard({ categories, caps, currency }) {
+  const entries = Object.entries(caps || {}).filter(([, limit]) => Number(limit) > 0);
+  if (entries.length === 0) return null;
+
+  const spentMap = {};
+  for (const item of categories || []) {
+    const name = item.category ?? item.name;
+    const val = Number(item.total ?? item.amount ?? item.spent ?? 0);
+    if (name) spentMap[name] = val;
+  }
+
+  return (
+    <section className="card space-y-3.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-semibold">Category caps</h3>
+        <span className="text-xs text-slate-500 dark:text-slate-400">This month</span>
+      </div>
+      <div className="space-y-3">
+        {entries.map(([cat, limit]) => {
+          const spent = spentMap[cat] ?? 0;
+          const pct = limit > 0 ? (spent / limit) * 100 : 0;
+          const barColor =
+            pct >= 100 ? "bg-rose-500" : pct >= 75 ? "bg-amber-500" : "bg-emerald-500";
+          const textColor =
+            pct >= 100
+              ? "text-rose-600 dark:text-rose-400"
+              : pct >= 75
+                ? "text-amber-600 dark:text-amber-400"
+                : "text-slate-600 dark:text-slate-300";
+
+          return (
+            <div key={cat} className="space-y-1">
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="font-medium">{cat}</span>
+                <span className={`text-xs font-semibold ${textColor}`}>
+                  {money(spent, currency)} / {money(limit, currency)} ({Math.round(pct)}%)
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className={`h-full rounded-full transition-all ${barColor}`}
+                  style={{ width: `${clamp(pct, 0, 100)}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function Dashboard({ month, refreshKey, currency, onChanged, onOpenSettings }) {
   const [data, setData] = useState(null);
+  const [caps, setCaps] = useState({});
   const [error, setError] = useState('');
 
   useEffect(() => {
     let alive = true;
     setError('');
-    api
-      .get(`/summary?month=${encodeURIComponent(month)}`)
-      .then((d) => alive && setData(d))
+    Promise.all([
+      api.get(`/summary?month=${encodeURIComponent(month)}`),
+      api.get('/settings').catch(() => ({ categoryCaps: {} })),
+    ])
+      .then(([d, s]) => {
+        if (!alive) return;
+        setData(d);
+        setCaps(s?.categoryCaps ?? {});
+      })
       .catch((e) => alive && setError(e.message));
     return () => {
       alive = false;
@@ -214,6 +274,7 @@ export default function Dashboard({ month, refreshKey, currency, onChanged, onOp
             <MonthTrendChart series={data.dailySeries} currency={data.currency} />
             <WeekChart week={data.week} dailyBudget={data.dailyBudget} currency={data.currency} />
           </div>
+          <CategoryCapsCard categories={data.categories} caps={caps} currency={data.currency} />
           <CategoryChart categories={data.categories} currency={data.currency} />
         </>
       )}

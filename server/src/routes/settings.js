@@ -6,9 +6,26 @@ import { settingsSchema } from '../lib/validation.js';
 
 const router = Router();
 
+function parseCaps(raw) {
+  try {
+    const obj = JSON.parse(raw || '{}');
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+    const clean = {};
+    for (const [k, v] of Object.entries(obj)) {
+      const n = Number(v);
+      if (typeof k === 'string' && k.trim() && Number.isFinite(n) && n > 0) {
+        clean[k.trim()] = Math.round(n * 100) / 100;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
 async function read(userId) {
   const r = (await queryGet(
-    `SELECT monthly_income, daily_allowance, monthly_savings_goal, starting_savings, currency
+    `SELECT monthly_income, daily_allowance, monthly_savings_goal, starting_savings, currency, category_caps
      FROM settings WHERE user_id = ?`,
     [userId],
   )) ?? {
@@ -17,6 +34,7 @@ async function read(userId) {
     monthly_savings_goal: 0,
     starting_savings: 0,
     currency: '₹',
+    category_caps: '{}',
   };
   return {
     monthlyIncome: fromMinor(Number(r.monthly_income)),
@@ -24,6 +42,7 @@ async function read(userId) {
     monthlySavingsGoal: fromMinor(Number(r.monthly_savings_goal)),
     startingSavings: fromMinor(Number(r.starting_savings)),
     currency: r.currency,
+    categoryCaps: parseCaps(r.category_caps),
   };
 }
 
@@ -53,6 +72,20 @@ router.put(
         toMinor(v.startingSavings),
         v.currency,
       ],
+    );
+    res.json(await read(req.user.id));
+  }),
+);
+
+router.put(
+  '/caps',
+  h(async (req, res) => {
+    const clean = parseCaps(JSON.stringify(req.body?.categoryCaps ?? {}));
+    await queryRun(
+      `INSERT INTO settings (user_id, category_caps)
+       VALUES (?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET category_caps = excluded.category_caps`,
+      [req.user.id, JSON.stringify(clean)],
     );
     res.json(await read(req.user.id));
   }),

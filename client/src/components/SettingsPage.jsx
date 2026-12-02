@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { api } from '../api.js';
-import { money, todayISO } from '../lib/format.js';
+import { EXPENSE_CATEGORIES, money, todayISO } from '../lib/format.js';
 import { validateSettings } from '../lib/validate.js';
 
 function Field({ id, label, hint, error, children }) {
@@ -279,11 +279,96 @@ function DataTools({ onChanged }) {
   );
 }
 
+
+function CategoryCapsCard({ settings, onSaved }) {
+  const initial = settings.categoryCaps ?? {};
+  const [caps, setCaps] = useState(() => {
+    const obj = {};
+    for (const c of EXPENSE_CATEGORIES) obj[c] = initial[c] ? String(initial[c]) : "";
+    return obj;
+  });
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+    setSaved(false);
+    const payload = {};
+    for (const [k, v] of Object.entries(caps)) {
+      const trimmed = String(v).trim();
+      if (!trimmed) continue;
+      const num = Number(trimmed);
+      if (!Number.isFinite(num) || num <= 0) {
+        setError(`Enter a valid positive limit for ${k}, or leave it blank.`);
+        return;
+      }
+      payload[k] = num;
+    }
+    setBusy(true);
+    try {
+      const next = await api.put("/settings/caps", { categoryCaps: payload });
+      setSaved(true);
+      onSaved(next);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="card space-y-4">
+      <div>
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-semibold">Category spending caps</h2>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            Optional
+          </span>
+        </div>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Set a monthly limit for any category you want to watch (leave blank to disable). Progress bars appear on your Dashboard only for categories with a cap.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {EXPENSE_CATEGORIES.map((cat) => (
+          <div key={cat}>
+            <label htmlFor={`cap-${cat}`} className="label">{cat} ({settings.currency})</label>
+            <input
+              id={`cap-${cat}`}
+              inputMode="decimal"
+              placeholder="No limit"
+              value={caps[cat] ?? ""}
+              onChange={(e) => {
+                setSaved(false);
+                setCaps((prev) => ({ ...prev, [cat]: e.target.value }));
+              }}
+              className="input"
+            />
+          </div>
+        ))}
+      </div>
+
+      {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">{error}</p>}
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <button type="submit" disabled={busy} className="btn btn-primary w-full sm:w-auto">
+          {busy ? "Saving…" : "Save caps"}
+        </button>
+        {saved && <span className="text-center text-sm text-emerald-600 dark:text-emerald-400 sm:text-left">Saved ✓</span>}
+      </div>
+    </form>
+  );
+}
+
 export default function SettingsPage({ settings, onSettingsSaved, onChanged }) {
   if (!settings) return <p className="text-sm text-slate-500">Loading…</p>;
   return (
     <div className="space-y-5 sm:space-y-6">
       <SettingsForm settings={settings} onSaved={onSettingsSaved} />
+      <CategoryCapsCard settings={settings} onSaved={onSettingsSaved} />
       <DataTools onChanged={onChanged} />
       <DeleteAccountCard />
       <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">Private by design. Zero ads.</p>
