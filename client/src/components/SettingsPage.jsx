@@ -377,7 +377,7 @@ export default function SettingsPage({ settings, onSettingsSaved, onChanged }) {
       <DataTools onChanged={onChanged} />
       <DeleteAccountCard />
       <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
-        Private by design. Zero ads. · Built by{" "}
+        Ledgerly · Built by{" "}
         <a
           href="https://github.com/rajprajwal01"
           target="_blank"

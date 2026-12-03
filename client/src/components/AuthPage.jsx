@@ -125,7 +125,7 @@ export default function AuthPage({ onAuthed }) {
           </p>
         </div>
         <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
-        Private by design. Zero ads. · Built by{" "}
+        Zero ads · Built by{" "}
         <a
           href="https://github.com/rajprajwal01"
           target="_blank"
