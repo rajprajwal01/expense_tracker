@@ -376,7 +376,17 @@ export default function SettingsPage({ settings, onSettingsSaved, onChanged }) {
       <CategoryCapsCard settings={settings} onSaved={onSettingsSaved} />
       <DataTools onChanged={onChanged} />
       <DeleteAccountCard />
-      <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">Private by design. Zero ads.</p>
+      <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
+        Private by design. Zero ads. · Built by{" "}
+        <a
+          href="https://github.com/rajprajwal01"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-slate-600 dark:hover:text-slate-300"
+        >
+          Prajwal Raj
+        </a>
+      </p>
     </div>
   );
 }
