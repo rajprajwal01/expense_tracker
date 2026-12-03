@@ -90,9 +90,9 @@ export async function buildSummary(userId, month, today = todayStr()) {
   if (spent > budget) status = 'over_budget';
   else if (relation === 'current' && spent > paceAllowance + 1) status = 'above_pace';
 
-  const todayReceived = Number(dayRecRow?.t ?? 0);
+  const todayReceived = Number(dayRecRow?.t ?? 0) + Number(s.daily_allowance || 0);
   const todaySpent = Number(daySpentRow?.t ?? 0);
-  const walletTotal = Number(s.starting_savings || 0) + Number(walletRow?.t ?? 0);
+  const walletTotal = Number(s.starting_savings || 0) + Number(walletRow?.t ?? 0) + allowanceSoFar + Number(s.monthly_income || 0);
 
   const dailyMap = new Map(dailyRows.map((r) => [r.date, Number(r.t)]));
   let cum = 0;
