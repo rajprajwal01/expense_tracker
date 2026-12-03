@@ -1,4 +1,4 @@
-import { queryAll, queryGet } from '../db.js';
+import { queryAll, queryGet, queryRun } from '../db.js';
 import { addDays, monthBounds, monthOf, todayStr } from './dates.js';
 import { fromMinor } from './money.js';
 
@@ -7,6 +7,38 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export async function buildSummary(userId, month, today = todayStr()) {
   const { start, endExclusive, daysInMonth } = monthBounds(month);
   const weekStart = addDays(today, -6);
+
+  // Auto-log recurring Daily Allowance & Monthly Income as real transactions
+  const autoCfg = await queryGet(
+    `SELECT monthly_income, monthly_income_day, daily_allowance, last_allowance_date, last_monthly_income_month
+     FROM settings WHERE user_id = ?`,
+    [userId],
+  );
+  if (autoCfg) {
+    const da = Number(autoCfg.daily_allowance || 0);
+    if (da > 0 && autoCfg.last_allowance_date !== today) {
+      await queryRun(
+        `INSERT INTO transactions (user_id, type, amount, category, payment_method, date, note)
+         VALUES (?, 'income', ?, 'Other', 'upi', ?, 'Daily allowance')`,
+        [userId, da, today],
+      );
+      await queryRun(`UPDATE settings SET last_allowance_date = ? WHERE user_id = ?`, [today, userId]);
+    }
+    const mi = Number(autoCfg.monthly_income || 0);
+    const curMonth = today.slice(0, 7);
+    const curDay = Number(today.slice(8, 10));
+    const curMonthDays = monthBounds(curMonth).daysInMonth;
+    const payDay = Math.min(Math.max(Number(autoCfg.monthly_income_day || 1), 1), curMonthDays);
+    if (mi > 0 && curDay >= payDay && autoCfg.last_monthly_income_month !== curMonth) {
+      const payDate = `${curMonth}-${String(payDay).padStart(2, '0')}`;
+      await queryRun(
+        `INSERT INTO transactions (user_id, type, amount, category, payment_method, date, note)
+         VALUES (?, 'income', ?, 'Other', 'upi', ?, 'Monthly income')`,
+        [userId, mi, payDate],
+      );
+      await queryRun(`UPDATE settings SET last_monthly_income_month = ? WHERE user_id = ?`, [curMonth, userId]);
+    }
+  }
 
   const [settingsRow, monthTotalRows, dayRecRow, daySpentRow, walletRow, dailyRows, weekRows, catRows] =
     await Promise.all([
@@ -90,9 +122,9 @@ export async function buildSummary(userId, month, today = todayStr()) {
   if (spent > budget) status = 'over_budget';
   else if (relation === 'current' && spent > paceAllowance + 1) status = 'above_pace';
 
-  const todayReceived = Number(dayRecRow?.t ?? 0) + Number(s.daily_allowance || 0);
+  const todayReceived = Number(dayRecRow?.t ?? 0);
   const todaySpent = Number(daySpentRow?.t ?? 0);
-  const walletTotal = Number(s.starting_savings || 0) + Number(walletRow?.t ?? 0) + allowanceSoFar + Number(s.monthly_income || 0);
+  const walletTotal = Number(s.starting_savings || 0) + Number(walletRow?.t ?? 0);
 
   const dailyMap = new Map(dailyRows.map((r) => [r.date, Number(r.t)]));
   let cum = 0;

@@ -64,6 +64,7 @@ export const summaryQuerySchema = z.object({
 export const settingsSchema = z
   .object({
     monthlyIncome: money('Monthly income'),
+    monthlyIncomeDay: z.coerce.number().int().min(1).max(31).default(1),
     dailyAllowance: money('Daily allowance').default(0),
     monthlySavingsGoal: money('Savings goal'),
     startingSavings: money('Starting savings', { min: -1_000_000_000 }),

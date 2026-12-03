@@ -39,6 +39,7 @@ function BudgetPreview({ monthly, daily, goal, currency }) {
 function SettingsForm({ settings, onSaved }) {
   const [form, setForm] = useState({
     monthlyIncome: String(settings.monthlyIncome),
+    monthlyIncomeDay: String(settings.monthlyIncomeDay ?? 1),
     dailyAllowance: String(settings.dailyAllowance ?? 0),
     monthlySavingsGoal: String(settings.monthlySavingsGoal),
     startingSavings: String(settings.startingSavings),
@@ -66,6 +67,7 @@ function SettingsForm({ settings, onSaved }) {
     try {
       const next = await api.put('/settings', {
         monthlyIncome: Number(form.monthlyIncome),
+        monthlyIncomeDay: Math.min(31, Math.max(1, parseInt(form.monthlyIncomeDay, 10) || 1)),
         dailyAllowance: Number(form.dailyAllowance),
         monthlySavingsGoal: Number(form.monthlySavingsGoal),
         startingSavings: Number(form.startingSavings),
@@ -91,6 +93,9 @@ function SettingsForm({ settings, onSaved }) {
         </Field>
         <Field id="income" label="Monthly income" error={errors.monthlyIncome} hint="A fixed amount you get once a month, if any. Use 0 if none. For extra or irregular money, log 'Money received'.">
           <input id="income" inputMode="decimal" value={form.monthlyIncome} onChange={set('monthlyIncome')} className={cls('monthlyIncome')} />
+        </Field>
+        <Field id="incomeDay" label="Monthly income day" error={errors.monthlyIncomeDay} hint="Day of the month you receive it (1–31). Auto-logged as a transaction on that day.">
+          <input id="incomeDay" type="number" min="1" max="31" value={form.monthlyIncomeDay} onChange={set('monthlyIncomeDay')} className={cls('monthlyIncomeDay')} />
         </Field>
         <Field id="goal" label="Monthly savings goal" error={errors.monthlySavingsGoal} hint="Income minus this goal is your spending budget.">
           <input id="goal" inputMode="decimal" value={form.monthlySavingsGoal} onChange={set('monthlySavingsGoal')} className={cls('monthlySavingsGoal')} />

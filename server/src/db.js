@@ -92,6 +92,15 @@ export function initDb() {
       if (!settingsCols.rows.some((c) => c.name === 'category_caps')) {
         await client.execute("ALTER TABLE settings ADD COLUMN category_caps TEXT NOT NULL DEFAULT '{}'");
       }
+      if (!settingsCols.rows.some((c) => c.name === 'monthly_income_day')) {
+        await client.execute("ALTER TABLE settings ADD COLUMN monthly_income_day INTEGER NOT NULL DEFAULT 1");
+      }
+      if (!settingsCols.rows.some((c) => c.name === 'last_allowance_date')) {
+        await client.execute("ALTER TABLE settings ADD COLUMN last_allowance_date TEXT");
+      }
+      if (!settingsCols.rows.some((c) => c.name === 'last_monthly_income_month')) {
+        await client.execute("ALTER TABLE settings ADD COLUMN last_monthly_income_month TEXT");
+      }
 
       const txCols = await client.execute('PRAGMA table_info(transactions)');
       if (!txCols.rows.some((c) => c.name === 'payment_method')) {
