@@ -63,6 +63,7 @@ router.put(
        ON CONFLICT(user_id) DO UPDATE SET
          monthly_income = excluded.monthly_income,
          monthly_income_day = excluded.monthly_income_day,
+         last_monthly_income_month = CASE WHEN settings.monthly_income_day != excluded.monthly_income_day OR settings.monthly_income = 0 THEN NULL ELSE settings.last_monthly_income_month END,
          daily_allowance = excluded.daily_allowance,
          monthly_savings_goal = excluded.monthly_savings_goal,
          starting_savings = excluded.starting_savings,

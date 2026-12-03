@@ -15,25 +15,26 @@ export async function buildSummary(userId, month, today = todayStr()) {
     [userId],
   );
   if (autoCfg) {
+    const istToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const da = Number(autoCfg.daily_allowance || 0);
-    if (da > 0 && autoCfg.last_allowance_date !== today) {
+    if (da > 0 && autoCfg.last_allowance_date !== istToday) {
       await queryRun(
         `INSERT INTO transactions (user_id, type, amount, category, payment_method, date, note)
-         VALUES (?, 'income', ?, 'Other', 'upi', ?, 'Daily allowance')`,
-        [userId, da, today],
+         VALUES (?, 'income', ?, 'Income', 'upi', ?, 'Daily allowance')`,
+        [userId, da, istToday],
       );
-      await queryRun(`UPDATE settings SET last_allowance_date = ? WHERE user_id = ?`, [today, userId]);
+      await queryRun(`UPDATE settings SET last_allowance_date = ? WHERE user_id = ?`, [istToday, userId]);
     }
     const mi = Number(autoCfg.monthly_income || 0);
-    const curMonth = today.slice(0, 7);
-    const curDay = Number(today.slice(8, 10));
+    const curMonth = istToday.slice(0, 7);
+    const curDay = Number(istToday.slice(8, 10));
     const curMonthDays = monthBounds(curMonth).daysInMonth;
     const payDay = Math.min(Math.max(Number(autoCfg.monthly_income_day || 1), 1), curMonthDays);
     if (mi > 0 && curDay >= payDay && autoCfg.last_monthly_income_month !== curMonth) {
       const payDate = `${curMonth}-${String(payDay).padStart(2, '0')}`;
       await queryRun(
         `INSERT INTO transactions (user_id, type, amount, category, payment_method, date, note)
-         VALUES (?, 'income', ?, 'Other', 'upi', ?, 'Monthly income')`,
+         VALUES (?, 'income', ?, 'Income', 'upi', ?, 'Monthly income')`,
         [userId, mi, payDate],
       );
       await queryRun(`UPDATE settings SET last_monthly_income_month = ? WHERE user_id = ?`, [curMonth, userId]);
