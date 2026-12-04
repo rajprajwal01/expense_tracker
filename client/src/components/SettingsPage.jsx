@@ -284,7 +284,6 @@ function DataTools({ onChanged }) {
   );
 }
 
-
 function CategoryCapsCard({ settings, onSaved }) {
   const initial = settings.categoryCaps ?? {};
   const [caps, setCaps] = useState(() => {
@@ -368,13 +367,35 @@ function CategoryCapsCard({ settings, onSaved }) {
   );
 }
 
-export default function SettingsPage({ settings, onSettingsSaved, onChanged }) {
+export default function SettingsPage({ settings, onSettingsSaved, onChanged, onLogout }) {
   if (!settings) return <p className="text-sm text-slate-500">Loading…</p>;
   return (
     <div className="space-y-5 sm:space-y-6">
       <SettingsForm settings={settings} onSaved={onSettingsSaved} />
       <CategoryCapsCard settings={settings} onSaved={onSettingsSaved} />
       <DataTools onChanged={onChanged} />
+
+      <section className="card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">Account session</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Sign out of Ledgerly on this device.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="btn btn-secondary w-full sm:w-auto"
+        >
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          Log out
+        </button>
+      </section>
+
       <DeleteAccountCard />
       <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
         Ledgerly · Built by{" "}

@@ -137,13 +137,13 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
           {visible.map((t) => {
             const isCash = t.paymentMethod === 'cash';
             return (
-              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+              <li key={t.id} className="flex items-center gap-2.5 py-2.5 sm:gap-3 sm:py-3">
                 <span
-                  className="h-9 w-1.5 shrink-0 rounded-full"
+                  className="h-8 w-1 shrink-0 rounded-full"
                   style={{ backgroundColor: CATEGORY_COLORS[t.category] ?? '#64748b' }}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <p className="truncate text-sm font-medium">{t.note || t.category}</p>
                     <span
                       className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
@@ -155,20 +155,42 @@ export default function TransactionsPage({ month, refreshKey, currency, onChange
                       {isCash ? 'Cash' : 'UPI'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {shortDate(t.date)} · {t.category}
                   </p>
                 </div>
-                <p className={`shrink-0 text-sm font-semibold ${t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-slate-100'}`}>
+
+                <p className={`shrink-0 text-sm font-semibold ${t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
                   {t.type === 'income' ? '+' : '−'}
                   {money(t.amount, currency)}
                 </p>
-                <div className="flex w-full gap-2 sm:w-auto sm:gap-1">
-                  <button onClick={() => { setEditing(t); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="btn btn-secondary flex-1 sm:flex-none sm:px-2.5 sm:py-1 sm:text-xs">
-                    Edit
+
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => { setEditing(t); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                    aria-label="Edit transaction"
+                    title="Edit"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-400"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    </svg>
                   </button>
-                  <button onClick={() => remove(t)} className="btn btn-danger flex-1 sm:flex-none sm:px-2.5 sm:py-1 sm:text-xs">
-                    Delete
+                  <button
+                    type="button"
+                    onClick={() => remove(t)}
+                    aria-label="Delete transaction"
+                    title="Delete"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18" />
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      <line x1="10" y1="11" x2="10" y2="17" />
+                      <line x1="14" y1="11" x2="14" y2="17" />
+                    </svg>
                   </button>
                 </div>
               </li>

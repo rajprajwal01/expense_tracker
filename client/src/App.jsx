@@ -141,14 +141,31 @@ export default function App() {
               {auth.user.email}
             </span>
             <button
+              type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="btn btn-secondary !min-h-0 px-2.5 py-1.5"
+              className="relative flex h-8 w-14 items-center rounded-full border border-slate-300 bg-slate-200 p-1 transition-colors duration-200 dark:border-slate-700/80 dark:bg-slate-800/90"
             >
-              {isDark ? '☀️' : '🌙'}
+              <span
+                className={`flex h-6 w-6 items-center justify-center rounded-full shadow-sm transition-transform duration-200 ${
+                  isDark
+                    ? 'translate-x-0 bg-slate-700 text-amber-400'
+                    : 'translate-x-6 bg-white text-indigo-600'
+                }`}
+              >
+                {isDark ? (
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                  </svg>
+                ) : (
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </svg>
+                )}
+              </span>
             </button>
-            <button onClick={logout} className="btn btn-secondary !min-h-0 px-3 py-1.5">Log out</button>
           </div>
         </div>
       </header>
@@ -187,6 +204,7 @@ export default function App() {
                 changed();
               }}
               onChanged={changed}
+              onLogout={logout}
             />
           )}
         </Suspense>
