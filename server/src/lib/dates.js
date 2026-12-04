@@ -11,9 +11,9 @@ export function isValidMonth(s) {
   return typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 }
 
-// "Today" in the server's local timezone (the app is meant to run on your own machine).
+// Always compute "today" in IST so Render (UTC) matches India dates between 12:00 AM and 5:30 AM.
 export function todayStr(now = new Date()) {
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
 export const monthOf = (dateStr) => dateStr.slice(0, 7);

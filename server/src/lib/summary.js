@@ -15,19 +15,18 @@ export async function buildSummary(userId, month, today = todayStr()) {
     [userId],
   );
   if (autoCfg) {
-    const istToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const da = Number(autoCfg.daily_allowance || 0);
-    if (da > 0 && autoCfg.last_allowance_date !== istToday) {
+    if (da > 0 && autoCfg.last_allowance_date !== today) {
       await queryRun(
         `INSERT INTO transactions (user_id, type, amount, category, payment_method, date, note)
          VALUES (?, 'income', ?, 'Income', 'upi', ?, 'Daily allowance')`,
-        [userId, da, istToday],
+        [userId, da, today],
       );
-      await queryRun(`UPDATE settings SET last_allowance_date = ? WHERE user_id = ?`, [istToday, userId]);
+      await queryRun(`UPDATE settings SET last_allowance_date = ? WHERE user_id = ?`, [today, userId]);
     }
     const mi = Number(autoCfg.monthly_income || 0);
-    const curMonth = istToday.slice(0, 7);
-    const curDay = Number(istToday.slice(8, 10));
+    const curMonth = today.slice(0, 7);
+    const curDay = Number(today.slice(8, 10));
     const curMonthDays = monthBounds(curMonth).daysInMonth;
     const payDay = Math.min(Math.max(Number(autoCfg.monthly_income_day || 1), 1), curMonthDays);
     if (mi > 0 && curDay >= payDay && autoCfg.last_monthly_income_month !== curMonth) {
@@ -48,9 +47,12 @@ export async function buildSummary(userId, month, today = todayStr()) {
          FROM settings WHERE user_id = ?`,
         [userId],
       ),
+      // Exclude auto-logged allowance/monthly income here so they aren't double-counted with settings
       queryAll(
         `SELECT type, SUM(amount) AS t FROM transactions
-         WHERE user_id = ? AND date >= ? AND date < ? GROUP BY type`,
+         WHERE user_id = ? AND date >= ? AND date < ?
+           AND NOT (type = 'income' AND note IN ('Daily allowance', 'Monthly income'))
+         GROUP BY type`,
         [userId, start, endExclusive],
       ),
       queryGet(
